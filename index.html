@@ -385,7 +385,7 @@ function setNav() {
   document.getElementById('who').textContent = me() ? '👤 ' + me().name : '';
   document.getElementById('who').style.display = me() && !session ? '' : 'none';
 }
-function go(t) { session = null; tab = t; render(); window.scrollTo(0, 0); }
+function go(t) { if (window.speechSynthesis) speechSynthesis.cancel(); session = null; tab = t; render(); window.scrollTo(0, 0); }
 function render() {
   if (!me()) return renderProfiles(true);
   setNav();
@@ -645,6 +645,129 @@ function startPlacement() {
 function skipPlacement() { const p = me(); p.placement = { at: Date.now(), skip: [], score: {}, skipped: true }; save(); render(); }
 
 /* ------------------------------------------------------------------
+   CONVERSATIONS: short travel dialogues, dialogue only, read aloud by
+   the phone with two voices. Written for this app in Colombian Spanish.
+   Each line: [speaker index 0|1, text]. Questions: first answer is right.
+------------------------------------------------------------------- */
+const CONVOS = [
+  { id: 'cafe', emoji: '☕', title: 'At a café', who: ['Waiter', 'You'],
+    lines: [[0, 'Buenos días. ¡A la orden!'], [1, 'Buenos días. ¿Me regala un tinto y un pandebono, por favor?'], [0, 'Claro que sí. ¿Algo más?'],
+      [1, 'Sí, un jugo de mora en agua.'], [0, 'Listo. Son nueve mil pesos.'], [1, 'Aquí tiene. Muchas gracias.'], [0, 'Con mucho gusto.']],
+    qs: [['What drink does the customer order first?', ['A small black coffee', 'A glass of red wine', 'A hot chocolate', 'A beer']],
+      ['What kind of juice?', ['Blackberry, made with water', 'Mango, made with milk', 'Orange, made with water', 'Lemon, made with milk']],
+      ['How much is it?', ['9,000 pesos', '19,000 pesos', '900 pesos', '90,000 pesos']],
+      ['What does the waiter say after "gracias"?', ['Con mucho gusto', 'Buenas noches', 'Lo siento', 'Hasta mañana']]] },
+  { id: 'taxi', emoji: '🚕', title: 'Taxi to the airport', who: ['Driver', 'You'],
+    lines: [[1, 'Buenas tardes. ¿Cuánto cuesta hasta el aeropuerto?'], [0, 'Son cuarenta mil pesos.'], [1, 'Uy, es muy caro. ¿Treinta mil?'],
+      [0, 'Treinta y cinco mil, y listo.'], [1, 'Bueno, listo. ¿Cuánto se demora?'], [0, 'Más o menos media hora, si no hay trancón.']],
+    qs: [['Where does the passenger want to go?', ['The airport', 'The bus station', 'The hotel', 'Downtown']],
+      ['What is the first price?', ['40,000 pesos', '14,000 pesos', '30,000 pesos', '4,000 pesos']],
+      ['What price do they agree on?', ['35,000 pesos', '30,000 pesos', '40,000 pesos', '25,000 pesos']],
+      ['How long will the trip take?', ['About half an hour, if there is no traffic', 'Two hours', 'Five minutes', 'About an hour, with traffic']]] },
+  { id: 'directions', emoji: '🧭', title: 'Finding the museum', who: ['Local', 'You'],
+    lines: [[1, 'Disculpe, ¿dónde queda el Museo del Oro?'], [0, 'Siga derecho dos cuadras y voltee a la izquierda.'], [1, '¿Dos cuadras y a la izquierda?'],
+      [0, 'Sí, señor. El museo queda en la esquina, al lado de un parque.'], [1, '¿Está lejos?'], [0, 'No, está cerca. Cinco minutos caminando.']],
+    qs: [['How many blocks straight ahead?', ['Two', 'Three', 'Five', 'One']],
+      ['Which way to turn?', ['Left', 'Right', 'Back', 'No turn']],
+      ['What is next to the museum?', ['A park', 'A church', 'A hotel', 'A bus stop']],
+      ['How far is it?', ['Five minutes walking', 'Fifty minutes walking', 'Five minutes by taxi', 'Very far']]] },
+  { id: 'lunch', emoji: '🍽️', title: 'Set lunch', who: ['Waitress', 'You'],
+    lines: [[0, 'Buenas tardes. ¿Mesa para cuántos?'], [1, 'Para dos, por favor. ¿Qué hay de almuerzo?'],
+      [0, 'El menú del día: sopa de verduras, pollo con arroz y ensalada, y jugo de lulo.'], [1, '¿Tienen algo vegetariano? Mi esposa es vegetariana.'],
+      [0, 'Sí, el mismo plato, pero con huevo en vez de pollo.'], [1, 'Perfecto. Dos almuerzos: uno con pollo y uno con huevo.'], [0, 'Listo. ¿Algo más?'], [1, 'No, gracias. Después nos trae la cuenta, por favor.']],
+    qs: [['A table for how many?', ['Two', 'One', 'Three', 'Four']],
+      ['What soup comes with the lunch?', ['Vegetable soup', 'Chicken soup', 'Fish soup', 'No soup']],
+      ['What is the vegetarian option?', ['Egg instead of chicken', 'Beans instead of rice', 'Just salad', 'Cheese instead of chicken']],
+      ['What do they ask for at the end?', ['The bill, later', 'More juice', 'The menu', 'A taxi']]] },
+  { id: 'hotel2', emoji: '🏨', title: 'Hotel check-in', who: ['Receptionist', 'You'],
+    lines: [[1, 'Buenas noches. Tengo una reserva a nombre de Ana López.'], [0, 'Bienvenida. Sí, dos noches, habitación doble. ¿Me regala su pasaporte?'],
+      [1, 'Claro. ¿El desayuno está incluido?'], [0, 'Sí, de seis y media a diez de la mañana, en el primer piso.'], [1, '¿Y cuál es la clave del wifi?'], [0, 'Es café con leche, todo junto.']],
+    qs: [['How many nights is the stay?', ['Two', 'One', 'Three', 'Ten']],
+      ['When is breakfast?', ['6:30 to 10 a.m.', '6 to 9 a.m.', '7:30 to 11 a.m.', 'There is no breakfast']],
+      ['Where is breakfast?', ['First floor', 'Second floor', 'In the room', 'Next door']],
+      ['What is the wifi password?', ['cafeconleche', 'colombia', 'anaLopez', 'desayuno']]] },
+  { id: 'pharmacy', emoji: '💊', title: 'At the pharmacy', who: ['Pharmacist', 'You'],
+    lines: [[1, 'Buenas. Me siento mal. Me duele la cabeza y el estómago.'], [0, '¿Desde cuándo?'], [1, 'Desde ayer.'], [0, '¿Tiene fiebre?'], [1, 'No, no tengo fiebre.'],
+      [0, 'Le recomiendo estas pastillas. Una cada ocho horas, y tome mucha agua.'], [1, '¿Cuánto vale?'], [0, 'Doce mil pesos.']],
+    qs: [['What hurts?', ['Head and stomach', 'Back and leg', 'Throat', 'Teeth']],
+      ['Since when?', ['Yesterday', 'Today', 'Last week', 'Two days ago']],
+      ['How often should they take a pill?', ['Every 8 hours', 'Every 2 hours', 'Once a day', 'Every 12 hours']],
+      ['How much are the pills?', ['12,000 pesos', '2,000 pesos', '20,000 pesos', '8,000 pesos']]] },
+  { id: 'market', emoji: '👒', title: 'Buying a hat', who: ['Seller', 'You'],
+    lines: [[0, '¡A la orden! ¿Qué busca?'], [1, 'Solo estoy mirando, gracias. ¿Cuánto vale este sombrero?'], [0, 'Cincuenta mil pesos. Es hecho a mano.'],
+      [1, '¿Me hace un descuentico?'], [0, 'Bueno, para usted, cuarenta y cinco mil.'], [1, 'Listo, me lo llevo. ¿Puedo pagar con tarjeta?'], [0, 'No, señora, solo efectivo.']],
+    qs: [['What is the customer looking at?', ['A hat', 'A bag', 'A shirt', 'Shoes']],
+      ['What is the final price?', ['45,000 pesos', '50,000 pesos', '40,000 pesos', '55,000 pesos']],
+      ['How can they pay?', ['Cash only', 'Card only', 'Card or cash', 'Bank transfer']]] },
+  { id: 'bus', emoji: '🚌', title: 'Which bus?', who: ['Local', 'You'],
+    lines: [[1, 'Disculpe, ¿este bus va al centro?'], [0, 'No, este va al norte. Para el centro, tome el bus azul en la otra calle.'], [1, '¿Dónde está la parada?'],
+      [0, 'Allá, al frente de la droguería.'], [1, '¿Y cuánto vale el pasaje?'], [0, 'Tres mil pesos.']],
+    qs: [['Where does this bus go?', ['North', 'Downtown', 'The airport', 'South']],
+      ['Which bus goes downtown?', ['The blue one, on the other street', 'The red one, right here', 'The blue one, right here', 'The green one, at the station']],
+      ['Where is the stop?', ['In front of the pharmacy', 'Next to the church', 'At the corner of the park', 'Behind the hotel']],
+      ['How much is the fare?', ['3,000 pesos', '13,000 pesos', '300 pesos', '30,000 pesos']]] },
+  { id: 'chat', emoji: '🗣️', title: 'Small talk', who: ['Local', 'You'],
+    lines: [[0, '¿De dónde son ustedes?'], [1, 'Somos de Europa. Estamos de vacaciones.'], [0, '¡Qué chévere! ¿Y les gusta Colombia?'],
+      [1, 'Sí, nos encanta. La comida es muy rica y la gente es muy amable.'], [0, '¿Cuánto tiempo se quedan?'], [1, 'Dos semanas. Primero Bogotá y después Cartagena.'], [0, '¡Qué bacano! En Cartagena hace mucho calor, ¿ah?']],
+    qs: [['Why are they in Colombia?', ['On holiday', 'For work', 'To study', 'To visit family']],
+      ['How long are they staying?', ['Two weeks', 'Two days', 'Two months', 'One week']],
+      ['Which city do they visit first?', ['Bogotá', 'Cartagena', 'Medellín', 'Cali']],
+      ['What does the local say about Cartagena?', ['It is very hot', 'It is very cold', 'It is expensive', 'It rains a lot']]] },
+];
+function voicesES() {
+  const vs = ((window.speechSynthesis && speechSynthesis.getVoices()) || []).filter(v => /^es/i.test(v.lang));
+  const others = vs.filter(v => !voice || v.name !== voice.name);
+  return [voice, others[0] || voice];
+}
+function playDialogue(lines, slow, onLine) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const [v0, v1] = voicesES();
+  lines.forEach(([sp, text], i) => {
+    const u = new SpeechSynthesisUtterance(spoken(text)); const v = sp ? v1 : v0;
+    u.lang = v ? v.lang : 'es-CO'; if (v) u.voice = v;
+    u.rate = slow ? 0.65 : 0.9; u.pitch = sp && v1 === v0 ? 0.75 : 1.05; // same voice? change pitch
+    u.onstart = () => onLine && onLine(i);
+    if (i === lines.length - 1) u.onend = () => onLine && onLine(-1);
+    speechSynthesis.speak(u);
+  });
+}
+function openConvo(id) {
+  const c = CONVOS.find(x => x.id === id); const p = me(); p.listen = p.listen || {};
+  const picks = {}; const order = c.qs.map(q => shuffle(q[1].map((a, i) => ({ a, ok: i === 0 }))));
+  session = { render() {
+    $app.innerHTML = `<button class="btn ghost" style="text-align:left;padding-left:0" onclick="go('listen')">← Back</button>
+      <h2>${c.emoji} ${esc(c.title)}</h2>
+      <div class="card center"><button class="big-speak" id="playBtn">▶</button>
+        <button class="speak" id="slowBtn">🐢 Slowly</button><div class="muted" id="nowLine" style="margin-top:8px">Listen, then answer.</div></div>
+      ${c.qs.map((q, qi) => `<div class="q"><h3>${qi + 1}. ${esc(q[0])}</h3>
+        ${order[qi].map((o, k) => `<button class="choice" data-q="${qi}" data-k="${k}">${esc(o.a)}</button>`).join('')}</div>`).join('')}
+      <div id="clipResult"></div>`;
+    const status = i => { document.getElementById('nowLine').textContent = i < 0 ? 'Listen again any time.' : `${c.who[c.lines[i][0]]} speaking… (${i + 1}/${c.lines.length})`; };
+    document.getElementById('playBtn').onclick = () => playDialogue(c.lines, false, status);
+    document.getElementById('slowBtn').onclick = () => playDialogue(c.lines, true, status);
+    document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => pick(+b.dataset.q, +b.dataset.k));
+  } };
+  function pick(qi, k) {
+    if (picks[qi] !== undefined) return; picks[qi] = k;
+    document.querySelectorAll(`[data-q="${qi}"]`).forEach(b => {
+      const o = order[qi][+b.dataset.k]; if (o.ok) b.classList.add('right'); else if (+b.dataset.k === k) b.classList.add('wrong');
+    });
+    if (Object.keys(picks).length < c.qs.length) return;
+    const right = Object.entries(picks).filter(([q, kk]) => order[q][kk].ok).length;
+    const key = 'c:' + c.id; const r = p.listen[key] || { best: 0, tries: 0 }; r.best = Math.max(r.best, right); r.tries++; p.listen[key] = r; markActive(); save();
+    const el = document.getElementById('clipResult');
+    el.innerHTML = `<div class="card" style="margin-top:18px"><h2 class="center">${right === c.qs.length ? '🎉' : '👏'} ${right} / ${c.qs.length}</h2>
+      <h3>What they said</h3><p class="muted" style="margin-top:0">Tap a line to hear it.</p>
+      ${c.lines.map(([sp, t], i) => `<div class="phrase" data-line="${i}"><div class="t"><div class="en">${esc(c.who[sp])}</div><div class="es">${esc(t)}</div></div><button class="iconbtn">🔊</button></div>`).join('')}
+      <button class="btn" onclick="openConvo('${c.id}')">Try again</button><button class="btn secondary" onclick="go('listen')">More</button></div>`;
+    el.querySelectorAll('[data-line]').forEach(d => d.onclick = () => playDialogue([c.lines[+d.dataset.line]], false));
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  render(); window.scrollTo(0, 0);
+}
+
+/* ------------------------------------------------------------------
    LISTEN: real podcast episodes (embedded, not copied) with my own
    comprehension questions. Audio: Latin ELE, "Speaking Spanish for
    Beginners" (latinele.com). Each episode is a short lesson around a dialogue.
@@ -719,13 +842,14 @@ const CLIPS = [
 function spreaker(ep) { return `https://widget.spreaker.com/player?episode_id=${ep}&theme=light&playlist=false&hide-download=true&hide-likes=true&hide-comments=true&hide-sharing=true`; }
 function renderListen() {
   const p = me(); p.listen = p.listen || {};
+  const row = (onclick, emoji, title, sub, r, n) => `<div class="card unit" onclick="${onclick}"><div class="emoji">${emoji}</div><div class="body">
+    <h3>${esc(title)} ${r ? `<span class="pill ok">${r.best}/${n}</span>` : ''}</h3><div class="muted">${esc(sub)}</div></div></div>`;
   $app.innerHTML = `<h2>🎧 Listen</h2>
-    <p class="muted" style="margin-top:-6px">Real Spanish podcast clips. Play the episode, then answer questions about what you heard.</p>
-    ${CLIPS.map(c => { const r = p.listen[c.id];
-      return `<div class="card unit" onclick="openClip('${c.id}')"><div class="emoji">🎧</div><div class="body">
-        <h3>${esc(c.title)} ${r ? `<span class="pill ok">${r.best}/${c.qs.length}</span>` : ''}</h3>
-        <div class="muted">${esc(c.level)} · ${c.qs.length} questions</div></div></div>`; }).join('')}
-    <p class="credit">Audio by <a href="https://latinele.com" target="_blank" rel="noopener">Latin ELE</a> ("Speaking Spanish for Beginners"), played from their page. Questions written for this app.</p>`;
+    ${CONVOS.map(c => row(`openConvo('${c.id}')`, c.emoji, c.title, c.qs.length + ' questions', p.listen['c:' + c.id], c.qs.length)).join('')}
+    <details class="card" style="margin-top:18px"><summary>📻 Real podcast episodes</summary>
+      <p class="muted">Longer lessons from a real podcast, with some teacher explanation around the dialogue.</p>
+      ${CLIPS.map(c => row(`openClip('${c.id}')`, '📻', c.title, c.level, p.listen[c.id], c.qs.length)).join('')}
+    </details>`;
 }
 function openClip(id) {
   const c = CLIPS.find(x => x.id === id); const p = me(); p.listen = p.listen || {};
@@ -734,12 +858,9 @@ function openClip(id) {
   session = { render() {
     // Rendered once: re-rendering would reload the player and stop the audio.
     $app.innerHTML = `<button class="btn ghost" style="text-align:left;padding-left:0" onclick="go('listen')">← Back</button>
-      <h2>${esc(c.title)}</h2><div class="muted">${esc(c.level)} · ${esc(c.about)}</div>
-      <div class="card" style="margin-top:12px">
-        <iframe class="embed" src="${spreaker(c.ep)}" loading="lazy" allow="autoplay" title="${esc(c.title)}"></iframe>
-        <p class="credit">The episode is a short lesson: the host explains and then plays a dialogue. If it doesn't play, <a href="${c.page}" target="_blank" rel="noopener">open it on Latin ELE</a>.</p>
-        <details><summary style="font-size:15px">Useful words before you listen</summary><div class="muted">${c.phrases.map(esc).join('<br>')}</div></details>
-      </div>
+      <h2>📻 ${esc(c.title)}</h2>
+      <div class="card"><iframe class="embed" src="${spreaker(c.ep)}" loading="lazy" allow="autoplay" title="${esc(c.title)}"></iframe>
+        <p class="credit">Audio: <a href="${c.page}" target="_blank" rel="noopener">Latin ELE</a></p></div>
       ${c.qs.map((q, qi) => `<div class="q"><h3>${qi + 1}. ${esc(q[0])}</h3>
         ${order[qi].map((o, k) => `<button class="choice" data-q="${qi}" data-k="${k}">${esc(o.a)}</button>`).join('')}</div>`).join('')}
       <div id="clipResult"></div>`;
@@ -755,8 +876,7 @@ function openClip(id) {
     const r = p.listen[c.id] || { best: 0, tries: 0 }; r.best = Math.max(r.best, right); r.tries++; p.listen[c.id] = r; markActive(); save();
     const el = document.getElementById('clipResult');
     el.innerHTML = `<div class="card center" style="margin-top:18px"><div class="celebrate">${right === c.qs.length ? '🎉' : '👏'}</div>
-      <h2>${right} / ${c.qs.length} right</h2><p class="muted">${right === c.qs.length ? '¡Excelente!' : 'Listen once more and try again. It gets easier every time.'}</p>
-      <p class="note">📄 Want to check? <a href="${c.page}" target="_blank" rel="noopener">Read the dialogue on Latin ELE</a>.</p>
+      <h2>${right} / ${c.qs.length} right</h2><p class="credit"><a href="${c.page}" target="_blank" rel="noopener">Read the dialogue</a></p>
       <button class="btn" onclick="openClip('${c.id}')">Try again</button><button class="btn secondary" onclick="go('listen')">More clips</button></div>`;
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -803,7 +923,7 @@ function renderMe() {
       <div class="bar" style="height:12px"><i style="width:${Math.round(strong / total * 100)}%"></i></div></div>
     <div class="card"><h3>By unit</h3>${UNITS.map(u => `<div class="phrase"><span>${u.emoji}</span><div class="t">${esc(u.title)}
       <div class="bar"><i style="width:${Math.round(unitProgress(u) * 100)}%"></i></div></div></div>`).join('')}</div>
-    <div class="card"><h3>🎧 Listening</h3><p class="muted">${Object.keys(p.listen || {}).length} of ${CLIPS.length} clips done${Object.keys(p.listen || {}).length ? ', ' + Object.values(p.listen).filter(r => r.best === CLIPS.find(c => p.listen[c.id] === r).qs.length).length + ' with a perfect score' : ''}.</p></div>
+    <div class="card"><h3>🎧 Listening</h3><p class="muted">${CONVOS.filter(c => (p.listen || {})['c:' + c.id]).length} of ${CONVOS.length} conversations, ${CLIPS.filter(c => (p.listen || {})[c.id]).length} of ${CLIPS.length} podcast episodes done.</p></div>
     <div class="card"><h3>Placement</h3><p class="muted">${p.placement && !p.placement.skipped ? 'Taken ' + new Date(p.placement.at).toLocaleDateString() : 'Not taken'}</p>
       <button class="btn secondary" onclick="startPlacement()">${p.placement && !p.placement.skipped ? 'Retake' : 'Take'} placement check</button></div>
     <div class="card"><h3>Audio</h3><p class="muted">Voice: ${voice ? esc(voice.name + ' (' + voice.lang + ')') : 'no Spanish voice found. On iPhone add one in Settings › Accessibility › Spoken Content › Voices › Spanish.'}</p>
