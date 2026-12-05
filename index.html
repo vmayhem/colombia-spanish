@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="¡Listo!">
+<meta name="theme-color" content="#1d3a8a">
+<title>¡Listo! Colombian Spanish</title>
+<style>
+  :root {
+    --blue: #1d3a8a; --blue-soft: #e8edfb; --yellow: #f7c623; --red: #c8273a;
+    --green: #1f8a4c; --green-soft: #e3f4ea; --red-soft: #fbe6e9;
+    --ink: #1b1d24; --muted: #646a78; --line: #e3e5ea; --bg: #f6f6f3; --card: #fff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink); background: var(--bg);
+  }
+  header {
+    position: sticky; top: 0; z-index: 5; background: var(--blue); color: #fff;
+    padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 4px solid var(--yellow);
+  }
+  header h1 { font-size: 19px; margin: 0; letter-spacing: .2px; }
+  header button { background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; }
+  main { padding: 16px 16px calc(env(safe-area-inset-bottom) + 90px); max-width: 560px; margin: 0 auto; }
+  nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 5; background: #fff;
+    border-top: 1px solid var(--line); display: flex;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav button { flex: 1; border: 0; background: none; padding: 9px 0 8px; font: inherit; font-size: 12px; color: var(--muted); }
+  nav button .i { display: block; font-size: 22px; line-height: 1.2; }
+  nav button.on { color: var(--blue); font-weight: 600; }
+  nav .badge { background: var(--red); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; margin-left: 2px; }
+  .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  h2 { font-size: 21px; margin: 4px 0 12px; }
+  h3 { font-size: 17px; margin: 0 0 4px; }
+  .muted { color: var(--muted); font-size: 15px; }
+  .btn {
+    display: block; width: 100%; border: 0; border-radius: 14px; padding: 15px; font: inherit; font-weight: 600;
+    background: var(--blue); color: #fff; margin-top: 10px; cursor: pointer;
+  }
+  .btn.secondary { background: var(--blue-soft); color: var(--blue); }
+  .btn.ghost { background: none; color: var(--muted); font-weight: 500; }
+  .btn:disabled { opacity: .4; }
+  .unit { display: flex; gap: 12px; align-items: center; cursor: pointer; }
+  .unit .emoji { font-size: 30px; width: 44px; text-align: center; }
+  .unit .body { flex: 1; min-width: 0; }
+  .bar { height: 7px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .bar > i { display: block; height: 100%; background: var(--green); border-radius: 99px; }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--yellow); color: var(--ink); font-weight: 600; }
+  .pill.ok { background: var(--green-soft); color: var(--green); }
+  .stats { display: flex; gap: 10px; margin-bottom: 12px; }
+  .stats div { flex: 1; background: #fff; border-radius: 14px; padding: 10px; text-align: center; }
+  .stats b { display: block; font-size: 22px; }
+  .stats span { font-size: 12px; color: var(--muted); }
+  .progress { height: 6px; background: var(--line); border-radius: 99px; margin: 0 0 18px; overflow: hidden; }
+  .progress i { display: block; height: 100%; background: var(--yellow); transition: width .3s; }
+  .prompt { font-size: 26px; font-weight: 650; margin: 8px 0 4px; }
+  .sub { font-size: 16px; color: var(--muted); }
+  .note { background: #fff8dc; border-left: 4px solid var(--yellow); padding: 10px 12px; border-radius: 8px; font-size: 15px; margin-top: 12px; }
+  .speak { border: 0; background: var(--blue-soft); color: var(--blue); border-radius: 999px; padding: 10px 16px; font: inherit; font-weight: 600; margin: 8px 8px 0 0; }
+  .big-speak { font-size: 40px; width: 96px; height: 96px; border-radius: 50%; border: 0; background: var(--blue); color: #fff; display: block; margin: 12px auto; }
+  .choice {
+    display: block; width: 100%; text-align: left; border: 2px solid var(--line); background: #fff; border-radius: 14px;
+    padding: 13px 14px; font: inherit; margin-top: 9px; color: var(--ink);
+  }
+  .choice.right { border-color: var(--green); background: var(--green-soft); }
+  .choice.wrong { border-color: var(--red); background: var(--red-soft); }
+  .tiles { display: flex; flex-wrap: wrap; gap: 8px; min-height: 52px; padding: 8px; border-radius: 14px; }
+  .tiles.answer { background: #fff; border: 2px dashed var(--line); margin-bottom: 12px; }
+  .tile { border: 1px solid var(--line); border-bottom-width: 3px; background: #fff; border-radius: 10px; padding: 8px 12px; font: inherit; color: var(--ink); }
+  .tile.used { visibility: hidden; }
+  .feedback { border-radius: 14px; padding: 12px 14px; margin-top: 12px; font-weight: 600; }
+  .feedback.good { background: var(--green-soft); color: var(--green); }
+  .feedback.bad { background: var(--red-soft); color: var(--red); }
+  .feedback .ans { display: block; font-weight: 500; color: var(--ink); margin-top: 3px; }
+  input[type=text], input[type=search] {
+    width: 100%; font: inherit; padding: 13px 14px; border: 2px solid var(--line); border-radius: 14px; background: #fff;
+  }
+  .phrase { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .phrase:last-child { border-bottom: 0; }
+  .phrase .t { flex: 1; }
+  .phrase .es { font-weight: 600; }
+  .phrase .en { color: var(--muted); font-size: 15px; }
+  .iconbtn { border: 0; background: var(--blue-soft); color: var(--blue); width: 40px; height: 40px; border-radius: 50%; font-size: 17px; flex: none; }
+  details summary { font-weight: 650; font-size: 17px; cursor: pointer; padding: 4px 0; }
+  .showbig {
+    position: fixed; inset: 0; z-index: 20; background: #fff; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; padding: 24px; text-align: center;
+  }
+  .showbig .es { font-size: 44px; font-weight: 700; line-height: 1.15; }
+  .showbig .en { font-size: 18px; color: var(--muted); margin-top: 16px; }
+  .profiles button.choice { display: flex; justify-content: space-between; }
+  .center { text-align: center; }
+  .celebrate { font-size: 64px; text-align: center; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>¡Listo! 🇨🇴</h1>
+  <button id="who" onclick="go('profiles')"></button>
+</header>
+<main id="app"></main>
+<nav id="nav">
+  <button data-tab="learn" onclick="go('learn')"><span class="i">📚</span>Learn</button>
+  <button data-tab="review" onclick="go('review')"><span class="i">🔁</span>Review<span id="dueBadge"></span></button>
+  <button data-tab="phrases" onclick="go('phrases')"><span class="i">💬</span>Phrasebook</button>
+  <button data-tab="me" onclick="go('me')"><span class="i">⭐</span>Progress</button>
+</nav>
+
+<script>
+/* ------------------------------------------------------------------
+   CONTENT. Each item: [spanish, english, optional note].
+   Text in (parentheses) is shown but not spoken, e.g. feminine forms.
+------------------------------------------------------------------- */
+const UNITS = [
+  { id: 'saludos', emoji: '👋', title: 'Greetings & courtesy',
+    tip: 'Colombians are very polite. Greet before asking anything: "Buenos días, ¿cómo está?" goes a long way. Use usted with strangers.',
+    items: [
+      ['Buenos días', 'Good morning'],
+      ['Buenas tardes', 'Good afternoon'],
+      ['Buenas noches', 'Good evening / good night'],
+      ['¿Cómo está?', 'How are you? (polite)'],
+      ['Muy bien, gracias. ¿Y usted?', 'Very well, thanks. And you?'],
+      ['Por favor', 'Please'],
+      ['Muchas gracias', 'Thank you very much'],
+      ['Con mucho gusto', "You're welcome", 'The usual Colombian reply to "gracias". You will hear it everywhere.'],
+      ['Disculpe', 'Excuse me (to get attention)'],
+      ['Me llamo Ana', 'My name is Ana'],
+      ['Mucho gusto', 'Nice to meet you'],
+      ['¿Habla inglés?', 'Do you speak English?'],
+      ['No entiendo', "I don't understand"],
+      ['Más despacio, por favor', 'More slowly, please'],
+      ['Perdón, no hablo mucho español', "Sorry, I don't speak much Spanish"],
+      ['¿Qué más?', "What's up? / How's it going?", 'Very Colombian casual greeting. Answer "Bien, ¿y usted?"'],
+      ['Chao', 'Bye'],
+    ] },
+  { id: 'plata', emoji: '💵', title: 'Numbers & money',
+    tip: 'Prices are in pesos and get big fast: 20.000 means twenty thousand (a dot, not a comma). Money is usually called "plata".',
+    items: [
+      ['uno, dos, tres', 'one, two, three'],
+      ['cuatro, cinco, seis', 'four, five, six'],
+      ['siete, ocho, nueve, diez', 'seven, eight, nine, ten'],
+      ['veinte', 'twenty'],
+      ['cincuenta', 'fifty'],
+      ['cien', 'one hundred'],
+      ['mil', 'one thousand'],
+      ['diez mil pesos', 'ten thousand pesos'],
+      ['¿Cuánto vale?', 'How much is it?', 'The most common way to ask a price in Colombia.'],
+      ['¿Cuánto es todo?', 'How much is everything?'],
+      ['Es muy caro', "It's very expensive"],
+      ['¿Me hace un descuentico?', 'Can you give me a little discount?', 'Colombians love diminutives: -ico/-ito makes things softer and friendlier.'],
+      ['¿Puedo pagar con tarjeta?', 'Can I pay by card?'],
+      ['Solo tengo efectivo', 'I only have cash'],
+      ['¿Tiene cambio?', 'Do you have change?'],
+      ['No tengo plata', "I don't have money"],
+    ] },
+  { id: 'direcciones', emoji: '🧭', title: 'Asking directions',
+    tip: 'Many Colombian cities use a grid: "calles" run one way and "carreras" the other. An address like "Calle 10 # 5-20" means Calle 10, near Carrera 5.',
+    items: [
+      ['¿Dónde está el baño?', 'Where is the bathroom?'],
+      ['¿Dónde queda el museo?', 'Where is the museum?', '"Quedar" is the usual verb for where places are.'],
+      ['¿Cómo llego a la plaza?', 'How do I get to the square?'],
+      ['¿Está cerca?', 'Is it close?'],
+      ['¿Está lejos?', 'Is it far?'],
+      ['Siga derecho', 'Go straight ahead'],
+      ['Voltee a la derecha', 'Turn right'],
+      ['Voltee a la izquierda', 'Turn left'],
+      ['En la esquina', 'On the corner'],
+      ['A dos cuadras', 'Two blocks away'],
+      ['Aquí', 'Here'],
+      ['Allá', 'Over there'],
+      ['Estoy perdido (perdida)', "I'm lost", 'Men say perdido, women say perdida.'],
+      ['¿Me lo muestra en el mapa?', 'Can you show me on the map?'],
+    ] },
+  { id: 'transporte', emoji: '🚕', title: 'Taxis & buses',
+    tip: 'Ask for taxis through an app or have your hotel call one. If you take one on the street, ask the price or check the meter first.',
+    items: [
+      ['Necesito un taxi', 'I need a taxi'],
+      ['Lléveme a esta dirección, por favor', 'Take me to this address, please'],
+      ['¿Cuánto cuesta hasta el aeropuerto?', 'How much is it to the airport?'],
+      ['¿Tiene taxímetro?', 'Do you have a meter?'],
+      ['Pare aquí, por favor', 'Stop here, please'],
+      ['Me deja en la esquina', 'Drop me at the corner'],
+      ['¿Este bus va al centro?', 'Does this bus go downtown?'],
+      ['¿Dónde está la parada?', 'Where is the stop?'],
+      ['¿A qué hora sale?', 'What time does it leave?'],
+      ['Un pasaje para Medellín', 'A ticket to Medellín'],
+      ['la terminal de transporte', 'the bus station'],
+      ['el aeropuerto', 'the airport'],
+      ['¿Cuánto se demora?', 'How long does it take?'],
+    ] },
+  { id: 'comida', emoji: '🍽️', title: 'Ordering food',
+    tip: 'To order, Colombians say "¿Me regala…?" (literally "will you gift me…?"). It is polite, not a request for free food. Look for "menú del día", a cheap set lunch.',
+    items: [
+      ['Una mesa para dos, por favor', 'A table for two, please'],
+      ['¿Me regala la carta?', 'Can I have the menu?'],
+      ['¿Qué me recomienda?', 'What do you recommend?'],
+      ['¿Me regala un tinto?', 'Can I have a black coffee?', 'A "tinto" is a small black coffee, not red wine!'],
+      ['El menú del día', 'The set lunch of the day'],
+      ['Quiero esto, por favor', 'I want this, please'],
+      ['Un jugo de mango en agua', 'A mango juice made with water', 'Juices come "en agua" (with water) or "en leche" (with milk).'],
+      ['Soy vegetariano (vegetariana)', "I'm vegetarian"],
+      ['Soy alérgico al maní', "I'm allergic to peanuts", 'Women say alérgica.'],
+      ['Sin azúcar, por favor', 'Without sugar, please'],
+      ['¡Qué rico!', 'Delicious!'],
+      ['Para llevar', 'To go / take away'],
+      ['La cuenta, por favor', 'The bill, please'],
+      ['¿Está incluido el servicio?', 'Is the tip included?', 'Restaurants often add a voluntary 10% "servicio". You can accept or decline it.'],
+    ] },
+  { id: 'hotel', emoji: '🏨', title: 'Hotel',
+    tip: 'Hotel staff are used to tourists, so this is a great place to practise. Start with "Buenas" and a smile.',
+    items: [
+      ['Tengo una reserva', 'I have a reservation'],
+      ['A nombre de Ana', 'Under the name Ana'],
+      ['¿Tiene una habitación?', 'Do you have a room?'],
+      ['¿Está incluido el desayuno?', 'Is breakfast included?'],
+      ['¿Cuál es la clave del wifi?', 'What is the wifi password?'],
+      ['¿A qué hora es la salida?', 'What time is check-out?'],
+      ['No hay agua caliente', "There's no hot water"],
+      ['¿Me puede guardar la maleta?', 'Can you keep my suitcase?'],
+      ['La llave, por favor', 'The key, please'],
+      ['El aire acondicionado no funciona', "The air conditioning doesn't work"],
+    ] },
+  { id: 'charla', emoji: '🛍️', title: 'Shopping & small talk',
+    tip: 'Vendors will call out "¡A la orden!" (at your service). A friendly "Gracias, solo estoy mirando" is fine.',
+    items: [
+      ['¡A la orden!', 'At your service! / Can I help you?', 'What shopkeepers and vendors say. You do not need to reply.'],
+      ['Solo estoy mirando', "I'm just looking"],
+      ['¿Tiene otro color?', 'Do you have another colour?'],
+      ['¿Tiene una talla más grande?', 'Do you have a bigger size?'],
+      ['Me lo llevo', "I'll take it"],
+      ['¿De dónde es usted?', 'Where are you from?'],
+      ['Somos de Europa', "We're from Europe"],
+      ['Estamos de vacaciones', "We're on holiday"],
+      ['Me encanta Colombia', 'I love Colombia'],
+      ['¡Qué chévere!', 'How cool! / Great!'],
+      ['¡Qué bacano!', 'Awesome!', 'Colombian slang, very common.'],
+      ['Listo', 'OK / sounds good', 'Colombians say "listo" all the time to agree.'],
+      ['Claro que sí', 'Of course'],
+    ] },
+  { id: 'ayuda', emoji: '🆘', title: 'Help & emergencies',
+    tip: 'The emergency number in Colombia is 123. Pharmacies are often called "droguería". Locals say "no dar papaya": don\'t make yourself an easy target, so keep your phone out of sight on the street.',
+    items: [
+      ['¡Ayuda!', 'Help!'],
+      ['Necesito ayuda', 'I need help'],
+      ['Llame a la policía', 'Call the police'],
+      ['Llame a una ambulancia', 'Call an ambulance'],
+      ['Necesito un médico', 'I need a doctor'],
+      ['Me siento mal', 'I feel sick'],
+      ['Me duele aquí', 'It hurts here'],
+      ['¿Dónde hay una droguería?', 'Where is a pharmacy?'],
+      ['Me robaron el celular', 'My phone was stolen'],
+      ['Perdí mi pasaporte', 'I lost my passport'],
+      ['¿Dónde está el hospital?', 'Where is the hospital?'],
+      ['¡Cuidado!', 'Careful!'],
+      ['Es una emergencia', "It's an emergency"],
+    ] },
+];
+
+// Flatten items with ids.
+const ITEMS = {};
+UNITS.forEach(u => u.items = u.items.map((it, i) => {
+  const o = { id: u.id + ':' + i, unit: u.id, es: it[0], en: it[1], note: it[2] || '' };
+  ITEMS[o.id] = o; return o;
+}));
+const LESSON_SIZE = 5;
+UNITS.forEach(u => {
+  u.lessons = [];
+  for (let i = 0; i < u.items.length; i += LESSON_SIZE) u.lessons.push(u.items.slice(i, i + LESSON_SIZE));
+  // Fold a tiny trailing lesson into the previous one.
+  if (u.lessons.length > 1 && u.lessons[u.lessons.length - 1].length < 3) {
+    const last = u.lessons.pop(); u.lessons[u.lessons.length - 1].push(...last);
+  }
+});
+
+/* ------------------------------------------------------------------
+   STORAGE: profiles on this device, each with its own progress.
+------------------------------------------------------------------- */
+const KEY = 'listo.v1';
+let db = load();
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || { profiles: {}, current: null }; }
+  catch (e) { return { profiles: {}, current: null }; }
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+function me() { return db.profiles[db.current]; }
+function newProfile(name) {
+  const id = 'p' + Date.now().toString(36);
+  db.profiles[id] = { name, created: Date.now(), placement: null, srs: {}, lessons: {}, days: [], answers: 0, correct: 0 };
+  db.current = id; save();
+}
+
+/* Spaced repetition (Leitner boxes). */
+const DAY = 864e5;
+const INTERVALS = [0, 1, 2, 4, 8, 16, 35]; // days, by box
+function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function markActive() { const p = me(); if (!p.days.includes(today())) { p.days.push(today()); save(); } }
+function streak() {
+  const p = me(); if (!p) return 0; let n = 0; const d = new Date();
+  const has = s => p.days.includes(s);
+  const fmt = x => x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate();
+  if (!has(fmt(d))) d.setDate(d.getDate() - 1); // streak still alive if you practised yesterday
+  while (has(fmt(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function learnItem(id, box = 1) {
+  const p = me(); if (!p.srs[id]) p.srs[id] = { box, due: Date.now() + INTERVALS[box] * DAY };
+}
+function grade(id, ok) {
+  const p = me(); const s = p.srs[id]; p.answers++; if (ok) p.correct++;
+  if (!s) return;
+  s.box = ok ? Math.min(s.box + 1, INTERVALS.length - 1) : 1;
+  s.due = Date.now() + (ok ? INTERVALS[s.box] * DAY : 10 * 60e3);
+}
+function dueItems() {
+  const p = me(); if (!p) return [];
+  return Object.entries(p.srs).filter(([, s]) => s.due <= Date.now()).map(([id]) => ITEMS[id]).filter(Boolean);
+}
+function unitProgress(u) {
+  const p = me(); const learned = u.items.filter(i => p.srs[i.id]).length; return learned / u.items.length;
+}
+
+/* ------------------------------------------------------------------
+   AUDIO: the phone's own Spanish voice, preferring Colombian/Latin American.
+------------------------------------------------------------------- */
+let voice = null;
+function pickVoice() {
+  const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+  const es = vs.filter(v => /^es/i.test(v.lang));
+  const rank = v => {
+    const l = v.lang.replace('_', '-').toLowerCase();
+    if (l === 'es-co') return 0; if (l === 'es-419' || l === 'es-us' || l === 'es-mx') return 1;
+    if (l !== 'es-es') return 2; return 3;
+  };
+  voice = es.sort((a, b) => rank(a) - rank(b))[0] || null;
+}
+if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function spoken(text) { return text.replace(/\s*\([^)]*\)/g, ''); }
+function say(text, slow) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(spoken(text));
+  u.lang = voice ? voice.lang : 'es-CO'; if (voice) u.voice = voice;
+  u.rate = slow ? 0.6 : 0.9;
+  speechSynthesis.speak(u);
+}
+
+/* ------------------------------------------------------------------
+   HELPERS
+------------------------------------------------------------------- */
+const $app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const sample = (arr, n) => shuffle(arr).slice(0, n);
+const norm = s => spoken(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[¿?¡!.,]/g, '').trim();
+function distractors(item, field, n = 3) {
+  // Prefer the same unit, top up from others; avoid duplicates by text.
+  const seen = new Set([norm(item[field])]); const out = [];
+  const pool = shuffle(UNITS.find(u => u.id === item.unit).items).concat(shuffle(Object.values(ITEMS)));
+  for (const c of pool) { const k = norm(c[field]); if (!seen.has(k)) { seen.add(k); out.push(c); } if (out.length >= n) break; }
+  return out;
+}
+
+let tab = 'learn';
+let session = null; // active lesson/review/test
+function setNav() {
+  document.getElementById('nav').style.display = session || !me() ? 'none' : 'flex';
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const n = me() ? dueItems().length : 0;
+  document.getElementById('dueBadge').innerHTML = n ? ' <span class="badge">' + n + '</span>' : '';
+  document.getElementById('who').textContent = me() ? '👤 ' + me().name : '';
+  document.getElementById('who').style.display = me() && !session ? '' : 'none';
+}
+function go(t) { session = null; tab = t; render(); window.scrollTo(0, 0); }
+function render() {
+  if (!me()) return renderProfiles(true);
+  setNav();
+  if (session) return session.render();
+  ({ learn: renderLearn, review: renderReview, phrases: renderPhrases, me: renderMe, profiles: () => renderProfiles(false) })[tab]();
+  setNav();
+}
+
+/* ------------------------------------------------------------------
+   PROFILES
+------------------------------------------------------------------- */
+function renderProfiles(first) {
+  setNav();
+  const list = Object.entries(db.profiles);
+  $app.innerHTML = `
+    ${first ? `<div class="card center"><div class="celebrate">🇨🇴</div><h2>¡Bienvenidos!</h2>
+      <p class="muted">Spanish for your trip to Colombia: real phrases, Colombian style, five minutes at a time.</p></div>` : '<h2>Who is learning?</h2>'}
+    <div class="card profiles">
+      ${list.map(([id, p]) => `<button class="choice" onclick="pickProfile('${id}')"><span>👤 ${esc(p.name)}</span><span class="muted">${Object.keys(p.srs).length} phrases</span></button>`).join('')}
+      <p class="muted" style="margin:${list.length ? '14px' : '0'} 0 8px">${list.length ? 'Or add someone else:' : 'What is your name?'}</p>
+      <input type="text" id="pname" placeholder="Your name" autocomplete="off" onkeydown="if(event.key==='Enter')addProfile()">
+      <button class="btn" onclick="addProfile()">Start</button>
+      <p class="muted" style="margin-top:12px">Progress is saved on this phone, separately for each name.</p>
+    </div>`;
+}
+function pickProfile(id) { db.current = id; save(); go('learn'); }
+function addProfile() {
+  const name = document.getElementById('pname').value.trim(); if (!name) return document.getElementById('pname').focus();
+  newProfile(name); tab = 'learn'; render();
+}
+
+/* ------------------------------------------------------------------
+   LEARN TAB
+------------------------------------------------------------------- */
+function nextLesson() {
+  const p = me();
+  for (const u of UNITS) {
+    if (p.placement && p.placement.skip.includes(u.id) && unitProgress(u) === 0) continue;
+    for (let i = 0; i < u.lessons.length; i++) if (!p.lessons[u.id + '#' + i]) return { u, i };
+  }
+  return null;
+}
+function renderLearn() {
+  const p = me();
+  if (!p.placement) {
+    $app.innerHTML = `<div class="card"><h2>Hola, ${esc(p.name)}! 👋</h2>
+      <p>First, a quick placement check (about 3 minutes, 16 questions). It finds what you already know so you don't repeat it.</p>
+      <p class="muted">Turn your sound on, some questions are listening.</p>
+      <button class="btn" onclick="startPlacement()">Start placement check</button>
+      <button class="btn ghost" onclick="skipPlacement()">I'm a total beginner, skip it</button></div>`;
+    return;
+  }
+  const nx = nextLesson(); const due = dueItems().length;
+  $app.innerHTML = `
+    ${due ? `<div class="card"><h3>🔁 ${due} phrase${due > 1 ? 's' : ''} to review</h3><p class="muted">Reviews keep phrases from slipping away.</p>
+      <button class="btn secondary" onclick="startReview()">Review now</button></div>` : ''}
+    ${nx ? `<div class="card"><span class="pill">Next lesson</span><h2 style="margin-top:8px">${nx.u.emoji} ${esc(nx.u.title)}</h2>
+      <p class="muted">Lesson ${nx.i + 1} of ${nx.u.lessons.length}: ${nx.u.lessons[nx.i].map(x => esc(spoken(x.es))).slice(0, 3).join(' · ')}…</p>
+      <button class="btn" onclick="startLesson('${nx.u.id}',${nx.i})">Start lesson</button></div>`
+      : `<div class="card center"><div class="celebrate">🎉</div><h2>All lessons done!</h2><p class="muted">Keep reviewing daily before your trip.</p></div>`}
+    <h2>Units</h2>
+    ${UNITS.map(u => {
+      const pr = unitProgress(u); const skipped = p.placement.skip.includes(u.id);
+      const done = u.lessons.every((_, i) => p.lessons[u.id + '#' + i]);
+      return `<div class="card unit" onclick="openUnit('${u.id}')"><div class="emoji">${u.emoji}</div><div class="body">
+        <h3>${esc(u.title)} ${done ? '<span class="pill ok">Done</span>' : skipped && !pr ? '<span class="pill ok">Known</span>' : ''}</h3>
+        <div class="muted">${u.items.length} phrases · ${u.lessons.length} lessons</div>
+        <div class="bar"><i style="width:${Math.round(pr * 100)}%"></i></div></div></div>`;
+    }).join('')}`;
+}
+function openUnit(id) {
+  const u = UNITS.find(x => x.id === id); const p = me();
+  session = { render() {
+    $app.innerHTML = `<button class="btn ghost" style="text-align:left;padding-left:0" onclick="go('learn')">← Back</button>
+      <h2>${u.emoji} ${esc(u.title)}</h2><div class="note" style="margin-bottom:12px">💡 ${esc(u.tip)}</div>
+      ${u.lessons.map((ls, i) => `<div class="card"><h3>Lesson ${i + 1} ${p.lessons[u.id + '#' + i] ? '<span class="pill ok">Done</span>' : ''}</h3>
+        <div class="muted">${ls.map(x => esc(spoken(x.es))).join(' · ')}</div>
+        <button class="btn ${p.lessons[u.id + '#' + i] ? 'secondary' : ''}" onclick="startLesson('${u.id}',${i})">${p.lessons[u.id + '#' + i] ? 'Practise again' : 'Start'}</button></div>`).join('')}`;
+  } };
+  render(); window.scrollTo(0, 0);
+}
+
+/* ------------------------------------------------------------------
+   EXERCISES. Each is {item, type}. Types:
+   intro  - show a new phrase
+   es2en  - read Spanish, pick English
+   en2es  - read English, pick Spanish
+   listen - hear Spanish, pick English
+   build  - put Spanish words in order
+------------------------------------------------------------------- */
+function words(es) { return spoken(es).replace(/[¿?¡!.,]/g, '').split(/\s+/).filter(Boolean); }
+function canBuild(item) { const n = words(item.es).length; return n >= 3 && n <= 7; }
+
+function runExercises(title, queue, onDone, opts = {}) {
+  const total = queue.filter(q => q.type !== 'intro').length || 1;
+  let done = 0, wrongIds = new Set(), answered = false, built = [];
+  session = { render: show };
+  render();
+  function show() {
+    const q = queue[0];
+    if (!q) return onDone({ wrong: [...wrongIds] });
+    answered = false; built = [];
+    const pct = Math.round(done / total * 100);
+    const head = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span class="muted">${esc(title)}</span><button class="btn ghost" style="width:auto;margin:0;padding:4px" onclick="quitSession()">✕</button></div>
+      <div class="progress"><i style="width:${pct}%"></i></div>`;
+    const it = q.item;
+    if (q.type === 'intro') {
+      $app.innerHTML = head + `<div class="card"><span class="pill">New phrase</span>
+        <div class="prompt">${esc(it.es)}</div><div class="sub">${esc(it.en)}</div>
+        <button class="speak" onclick="say(${JSON.stringify(it.es).replace(/"/g, '&quot;')})">🔊 Listen</button>
+        <button class="speak" onclick="say(${JSON.stringify(it.es).replace(/"/g, '&quot;')},true)">🐢 Slowly</button>
+        ${it.note ? `<div class="note">💡 ${esc(it.note)}</div>` : ''}</div>
+        <button class="btn" id="next">Got it</button>`;
+      say(it.es);
+      document.getElementById('next').onclick = () => { queue.shift(); show(); };
+      return;
+    }
+    let body = '';
+    if (q.type === 'es2en' || q.type === 'listen' || q.type === 'en2es') {
+      const field = q.type === 'en2es' ? 'es' : 'en';
+      q.options = q.options || shuffle([it, ...distractors(it, field)]);
+      const prompt = q.type === 'es2en' ? `<div class="sub">What does this mean?</div><div class="prompt">${esc(it.es)}</div>
+          <button class="speak" data-say="1">🔊</button>`
+        : q.type === 'listen' ? `<div class="sub">Listen. What did you hear?</div>
+          <button class="big-speak" data-say="1">🔊</button><div class="center"><button class="speak" data-say="slow">🐢 Slowly</button></div>`
+        : `<div class="sub">How do you say this in Spanish?</div><div class="prompt">${esc(it.en)}</div>`;
+      body = `<div class="card">${prompt}</div>` + q.options.map((o, k) => `<button class="choice" data-k="${k}">${esc(o[field])}</button>`).join('');
+      $app.innerHTML = head + body + '<div id="fb"></div>';
+      document.querySelectorAll('.choice').forEach(b => b.onclick = () => {
+        if (answered) return; answered = true;
+        const pick = q.options[+b.dataset.k]; const ok = pick.id === it.id || norm(pick[field]) === norm(it[field]);
+        document.querySelectorAll('.choice').forEach(c => {
+          const o = q.options[+c.dataset.k]; if (o.id === it.id) c.classList.add('right');
+        });
+        if (!ok) b.classList.add('wrong');
+        if (q.type !== 'es2en') say(it.es);
+        finish(ok);
+      });
+    } else if (q.type === 'build') {
+      q.tiles = q.tiles || shuffle(words(it.es).map((w, i) => ({ w, i })));
+      $app.innerHTML = head + `<div class="card"><div class="sub">Build the sentence in Spanish</div><div class="prompt">${esc(it.en)}</div></div>
+        <div class="tiles answer" id="ans"></div><div class="tiles" id="bank"></div>
+        <button class="btn" id="check" disabled>Check</button><div id="fb"></div>`;
+      const draw = () => {
+        document.getElementById('ans').innerHTML = built.map((t, k) => `<button class="tile" data-a="${k}">${esc(t.w)}</button>`).join('');
+        document.getElementById('bank').innerHTML = q.tiles.map((t, k) => `<button class="tile ${built.includes(t) ? 'used' : ''}" data-b="${k}">${esc(t.w)}</button>`).join('');
+        document.getElementById('check').disabled = built.length !== q.tiles.length;
+        document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { if (answered) return; const t = q.tiles[+b.dataset.b]; if (!built.includes(t)) { built.push(t); draw(); } });
+        document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { if (answered) return; built.splice(+b.dataset.a, 1); draw(); });
+      };
+      draw();
+      document.getElementById('check').onclick = () => {
+        if (answered) return; answered = true;
+        const ok = built.map(t => norm(t.w)).join(' ') === words(it.es).map(norm).join(' ');
+        say(it.es); finish(ok);
+      };
+    }
+    document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => say(it.es, b.dataset.say === 'slow'));
+    if (q.type === 'listen') setTimeout(() => say(it.es), 250);
+
+    function finish(ok) {
+      if (opts.onAnswer) opts.onAnswer(it, ok);
+      if (!ok) wrongIds.add(it.id);
+      const fb = document.getElementById('fb');
+      fb.innerHTML = `<div class="feedback ${ok ? 'good' : 'bad'}">${ok ? '¡Muy bien! ✅' : 'Not quite'}
+        <span class="ans">${esc(it.es)} = ${esc(it.en)}</span></div>
+        <button class="btn" id="cont">Continue</button>`;
+      const chk = document.getElementById('check'); if (chk) chk.style.display = 'none';
+      document.getElementById('cont').onclick = () => {
+        queue.shift(); done++;
+        // In lessons, missed items come back once at the end.
+        if (!ok && opts.retry) { queue.push({ item: it, type: q.type === 'build' ? 'build' : 'es2en' }); }
+        show();
+      };
+      fb.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }
+}
+function quitSession() { go(tab); }
+
+/* Lesson: introduce each phrase, then mixed practice. */
+function startLesson(uid, idx) {
+  const u = UNITS.find(x => x.id === uid); const items = u.lessons[idx];
+  const queue = [];
+  // Introduce in pairs, each pair followed by quick checks.
+  for (let i = 0; i < items.length; i += 2) {
+    const pair = items.slice(i, i + 2);
+    pair.forEach(it => queue.push({ item: it, type: 'intro' }));
+    pair.forEach(it => queue.push({ item: it, type: 'es2en' }));
+  }
+  shuffle(items).forEach(it => queue.push({ item: it, type: Math.random() < .5 ? 'listen' : 'en2es' }));
+  sample(items.filter(canBuild), 2).forEach(it => queue.push({ item: it, type: 'build' }));
+  runExercises(`${u.emoji} ${u.title} · Lesson ${idx + 1}`, queue, () => {
+    const p = me(); p.lessons[uid + '#' + idx] = Date.now(); items.forEach(it => learnItem(it.id)); markActive(); save();
+    showDone('Lesson complete!', `You learned ${items.length} phrases. They will come back for review tomorrow.`);
+  }, { retry: true, onAnswer: (it, ok) => { const p = me(); p.answers++; if (ok) p.correct++; } });
+}
+
+/* Review: due items, mixed exercise types. */
+function startReview() {
+  const items = shuffle(dueItems()).slice(0, 15);
+  if (!items.length) return go('review');
+  const types = ['es2en', 'en2es', 'listen'];
+  const queue = items.map(it => ({ item: it, type: canBuild(it) && Math.random() < .3 ? 'build' : types[Math.floor(Math.random() * 3)] }));
+  runExercises('🔁 Review', queue, ({ wrong }) => {
+    markActive(); save();
+    showDone('Review done!', wrong.length ? `${items.length - wrong.length} of ${items.length} right. The ${wrong.length} you missed will come back soon.` : `All ${items.length} right. ¡Excelente!`);
+  }, { onAnswer: (it, ok) => { grade(it.id, ok); save(); } });
+}
+function renderReview() {
+  const due = dueItems().length; const p = me(); const learned = Object.keys(p.srs).length;
+  const next = Object.values(p.srs).map(s => s.due).filter(d => d > Date.now()).sort((a, b) => a - b)[0];
+  $app.innerHTML = `<div class="card center"><div class="celebrate">${due ? '🔁' : '✅'}</div>
+    <h2>${due ? `${due} phrase${due > 1 ? 's' : ''} ready` : learned ? 'All caught up' : 'Nothing to review yet'}</h2>
+    <p class="muted">${due ? 'A few minutes now keeps them fresh for the trip.' : learned ? `Next review ${next ? 'in ' + fmtIn(next - Date.now()) : 'soon'}.` : 'Finish a lesson and its phrases will show up here.'}</p>
+    ${due ? '<button class="btn" onclick="startReview()">Start review</button>' : '<button class="btn secondary" onclick="go(\'learn\')">Go to lessons</button>'}</div>`;
+}
+function fmtIn(ms) { const h = ms / 36e5; return h < 1 ? Math.max(1, Math.round(ms / 6e4)) + ' min' : h < 24 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days'; }
+function showDone(t, msg) {
+  session = { render() {
+    $app.innerHTML = `<div class="card center"><div class="celebrate">🎉</div><h2>${esc(t)}</h2><p class="muted">${esc(msg)}</p>
+      <p><b>🔥 ${streak()} day streak</b></p><button class="btn" onclick="go('learn')">Continue</button></div>`;
+  } };
+  render();
+}
+
+/* ------------------------------------------------------------------
+   PLACEMENT: 2 questions per unit (one reading, one listening).
+   Both right = unit marked as known, its phrases go straight into review.
+------------------------------------------------------------------- */
+function startPlacement() {
+  const queue = [];
+  UNITS.forEach(u => {
+    const [a, b] = sample(u.items, 2);
+    queue.push({ item: a, type: 'es2en' }, { item: b, type: 'listen' });
+  });
+  const score = {};
+  runExercises('Placement check', queue, () => {
+    const skip = UNITS.filter(u => score[u.id] === 2).map(u => u.id);
+    const p = me(); p.placement = { at: Date.now(), skip, score };
+    // Known units: put phrases in review at box 2, so you see them but less often.
+    skip.forEach(id => UNITS.find(u => u.id === id).items.forEach(it => learnItem(it.id, 2)));
+    markActive(); save();
+    const right = Object.values(score).reduce((a, b) => a + b, 0);
+    session = { render() {
+      $app.innerHTML = `<div class="card"><h2>Your result: ${right} / ${queue.length}</h2>
+        <p class="muted">${right <= 4 ? 'A fresh start. Perfect, the lessons are built for exactly this.' : right <= 10 ? 'You know some basics already. We will build on them.' : 'Nice, you have a good base!'}</p>
+        ${UNITS.map(u => `<div class="phrase"><span>${u.emoji}</span><span class="t">${esc(u.title)}</span>
+          ${score[u.id] === 2 ? '<span class="pill ok">Known</span>' : `<span class="muted">${score[u.id] || 0}/2</span>`}</div>`).join('')}
+        ${skip.length ? '<p class="muted">Units marked Known are skipped in lessons; their phrases go into your reviews instead. You can still open them any time.</p>' : ''}
+        <button class="btn" onclick="go('learn')">Start learning</button></div>`;
+    } };
+    render();
+  }, { onAnswer: (it, ok) => { score[it.unit] = (score[it.unit] || 0) + (ok ? 1 : 0); } });
+}
+function skipPlacement() { const p = me(); p.placement = { at: Date.now(), skip: [], score: {}, skipped: true }; save(); render(); }
+
+/* ------------------------------------------------------------------
+   PHRASEBOOK
+------------------------------------------------------------------- */
+let phraseQuery = '';
+function renderPhrases() {
+  const q = norm(phraseQuery);
+  const hit = it => !q || norm(it.es).includes(q) || norm(it.en).includes(q);
+  $app.innerHTML = `<input type="search" id="pq" placeholder="Search phrases (English or Spanish)" value="${esc(phraseQuery)}">
+    <p class="muted" style="margin:8px 4px 12px">Tap 🔊 to hear it, or 👁 to show it big to someone.</p>
+    <div id="plist">${UNITS.map(u => {
+      const items = u.items.filter(hit); if (!items.length) return '';
+      return `<div class="card"><details ${q || u.id === 'ayuda' ? 'open' : ''}><summary>${u.emoji} ${esc(u.title)}</summary>
+        ${items.map(it => `<div class="phrase"><div class="t"><div class="es">${esc(it.es)}</div><div class="en">${esc(it.en)}</div></div>
+          <button class="iconbtn" onclick="say(ITEMS['${it.id}'].es)">🔊</button><button class="iconbtn" onclick="showBig('${it.id}')">👁</button></div>`).join('')}
+      </details></div>`;
+    }).join('') || '<p class="muted center">No matches.</p>'}</div>`;
+  const inp = document.getElementById('pq');
+  inp.oninput = () => { phraseQuery = inp.value; const pos = inp.selectionStart; renderPhrases(); const n = document.getElementById('pq'); n.focus(); n.setSelectionRange(pos, pos); };
+}
+function showBig(id) {
+  const it = ITEMS[id]; const d = document.createElement('div'); d.className = 'showbig';
+  d.innerHTML = `<div class="es">${esc(spoken(it.es))}</div><div class="en">${esc(it.en)}</div>
+    <button class="speak" style="margin-top:24px">🔊 Play</button><p class="muted" style="margin-top:24px">Tap anywhere to close</p>`;
+  d.querySelector('.speak').onclick = e => { e.stopPropagation(); say(it.es); };
+  d.onclick = () => d.remove(); document.body.appendChild(d);
+}
+
+/* ------------------------------------------------------------------
+   PROGRESS
+------------------------------------------------------------------- */
+function renderMe() {
+  const p = me(); const learned = Object.keys(p.srs).length; const total = Object.keys(ITEMS).length;
+  const strong = Object.values(p.srs).filter(s => s.box >= 4).length;
+  const acc = p.answers ? Math.round(p.correct / p.answers * 100) : 0;
+  $app.innerHTML = `<h2>${esc(p.name)}'s progress</h2>
+    <div class="stats"><div><b>🔥 ${streak()}</b><span>day streak</span></div><div><b>${learned}</b><span>of ${total} phrases</span></div><div><b>${acc}%</b><span>accuracy</span></div></div>
+    <div class="card"><h3>Trip readiness</h3><p class="muted">${strong} phrases are solid (reviewed several times).</p>
+      <div class="bar" style="height:12px"><i style="width:${Math.round(strong / total * 100)}%"></i></div></div>
+    <div class="card"><h3>By unit</h3>${UNITS.map(u => `<div class="phrase"><span>${u.emoji}</span><div class="t">${esc(u.title)}
+      <div class="bar"><i style="width:${Math.round(unitProgress(u) * 100)}%"></i></div></div></div>`).join('')}</div>
+    <div class="card"><h3>Placement</h3><p class="muted">${p.placement && !p.placement.skipped ? 'Taken ' + new Date(p.placement.at).toLocaleDateString() : 'Not taken'}</p>
+      <button class="btn secondary" onclick="startPlacement()">${p.placement && !p.placement.skipped ? 'Retake' : 'Take'} placement check</button></div>
+    <div class="card"><h3>Audio</h3><p class="muted">Voice: ${voice ? esc(voice.name + ' (' + voice.lang + ')') : 'no Spanish voice found. On iPhone add one in Settings › Accessibility › Spoken Content › Voices › Spanish.'}</p>
+      <button class="btn secondary" onclick="say('¡Hola! Bienvenidos a Colombia.')">Test audio</button></div>
+    <button class="btn secondary" onclick="go('profiles')">Switch person</button>
+    <button class="btn ghost" onclick="resetMe()">Reset my progress</button>`;
+}
+function resetMe() {
+  if (!confirm('Delete all progress for ' + me().name + '?')) return;
+  const n = me().name; delete db.profiles[db.current]; newProfile(n); go('learn');
+}
+
+render();
+</script>
+</body>
+</html>
