@@ -99,6 +99,11 @@
   .showbig .en { font-size: 18px; color: var(--muted); margin-top: 16px; }
   .profiles button.choice { display: flex; justify-content: space-between; }
   .center { text-align: center; }
+  .embed { width: 100%; height: 200px; border: 0; border-radius: 12px; margin-top: 10px; background: var(--blue-soft); }
+  .q { margin-top: 18px; }
+  .q h3 { font-size: 16px; }
+  .credit { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .credit a, .note a { color: var(--blue); }
   .celebrate { font-size: 64px; text-align: center; margin: 10px 0 0; }
 </style>
 </head>
@@ -111,7 +116,8 @@
 <nav id="nav">
   <button data-tab="learn" onclick="go('learn')"><span class="i">📚</span>Learn</button>
   <button data-tab="review" onclick="go('review')"><span class="i">🔁</span>Review<span id="dueBadge"></span></button>
-  <button data-tab="phrases" onclick="go('phrases')"><span class="i">💬</span>Phrasebook</button>
+  <button data-tab="listen" onclick="go('listen')"><span class="i">🎧</span>Listen</button>
+  <button data-tab="phrases" onclick="go('phrases')"><span class="i">💬</span>Phrases</button>
   <button data-tab="me" onclick="go('me')"><span class="i">⭐</span>Progress</button>
 </nav>
 
@@ -384,7 +390,7 @@ function render() {
   if (!me()) return renderProfiles(true);
   setNav();
   if (session) return session.render();
-  ({ learn: renderLearn, review: renderReview, phrases: renderPhrases, me: renderMe, profiles: () => renderProfiles(false) })[tab]();
+  ({ learn: renderLearn, review: renderReview, phrases: renderPhrases, listen: renderListen, me: renderMe, profiles: () => renderProfiles(false) })[tab]();
   setNav();
 }
 
@@ -639,6 +645,125 @@ function startPlacement() {
 function skipPlacement() { const p = me(); p.placement = { at: Date.now(), skip: [], score: {}, skipped: true }; save(); render(); }
 
 /* ------------------------------------------------------------------
+   LISTEN: real podcast episodes (embedded, not copied) with my own
+   comprehension questions. Audio: Latin ELE, "Speaking Spanish for
+   Beginners" (latinele.com). Each episode is a short lesson around a dialogue.
+------------------------------------------------------------------- */
+const CLIPS = [
+  { id: 'intro-informal', level: 'Very easy', title: 'Meeting someone (casual)', ep: 42358996,
+    page: 'https://latinele.com/introducing-yourself-and-first-interactions-in-spanish/',
+    about: 'Two people meet and introduce themselves, using tú.',
+    phrases: ['Me llamo… (My name is…)', '¿Cómo te llamas? (What is your name?)', 'Mucho gusto (Nice to meet you)'],
+    qs: [
+      ['What is the man\'s name?', ['Marco', 'Mario', 'Martín', 'Mateo']],
+      ['What is the woman\'s name?', ['Jessica', 'Juliana', 'Gabriela', 'Sofía']],
+      ['How is Jessica feeling?', ['Very well', 'Tired', 'Sick', 'So-so']],
+      ['Which phrase means "nice to meet you"?', ['Mucho gusto', 'Hasta luego', 'De nada', 'Con permiso']],
+    ] },
+  { id: 'intro-formal', level: 'Very easy', title: 'Meeting someone (polite)', ep: 42358984,
+    page: 'https://latinele.com/introducing-yourself-and-first-interactions-in-spanish/',
+    about: 'A mother meets her daughter\'s school principal, using usted.',
+    phrases: ['Buenas tardes (Good afternoon)', 'Me presento (Let me introduce myself)', 'Encantado (Pleased to meet you)'],
+    qs: [
+      ['What time of day is it?', ['Afternoon', 'Morning', 'Night', 'Midnight']],
+      ['What is the woman\'s full name?', ['Ana Jiménez', 'Ana Ortega', 'Ana Gómez', 'Ana Ruiz']],
+      ['Whose mother is she?', ['Sofía\'s', 'Roberto\'s', 'Jessica\'s', 'Marco\'s']],
+      ['What is Roberto\'s job?', ['School principal', 'Doctor', 'Taxi driver', 'Receptionist']],
+      ['Do they speak with tú or usted?', ['Usted (polite)', 'Tú (casual)']],
+    ] },
+  { id: 'origin', level: 'Easy', title: 'Where are you from?', ep: 42358998,
+    page: 'https://latinele.com/where-are-you-from-in-spanish/',
+    about: 'Marco and Jessica talk about where they are from and where they live. Jessica is Colombian.',
+    phrases: ['¿De dónde eres? (Where are you from?)', 'Soy de… (I am from…)', 'Vivo en… (I live in…)'],
+    qs: [
+      ['Where is Jessica from?', ['Medellín, Colombia', 'Bogotá, Colombia', 'Cartagena, Colombia', 'Lima, Peru']],
+      ['Where is Marco from?', ['Santiago, Chile', 'Medellín, Colombia', 'Quito, Ecuador', 'Madrid, Spain']],
+      ['Where does Marco live now?', ['Concepción', 'Santiago', 'Medellín', 'Bogotá']],
+      ['Where does Jessica live?', ['Concepción', 'Medellín', 'Cali', 'Santiago']],
+    ] },
+  { id: 'age', level: 'Easy', title: 'How old are you?', ep: 42359000,
+    page: 'https://latinele.com/talking-about-your-age-in-spanish/',
+    about: 'Numbers practice: Marco and Jessica talk about ages.',
+    phrases: ['¿Cuántos años tienes? (How old are you?)', 'Tengo … años (I am … years old)', 'más joven (younger)'],
+    qs: [
+      ['How old is Jessica?', ['29', '19', '39', '25']],
+      ['How old is Marco?', ['28', '38', '18', '22']],
+      ['How old is Jessica\'s sister?', ['20', '12', '30', '24']],
+      ['How old is Marco\'s friend José?', ['40', '14', '50', '44']],
+    ] },
+  { id: 'hotel', level: 'Medium', title: 'Checking in at a hotel', ep: 56133608,
+    page: 'https://latinele.com/hotel-vocabulary-in-spanish/',
+    about: 'A Colombian guest checks in at a hotel. Very useful for your trip!',
+    phrases: ['Tengo una reserva (I have a reservation)', '¿A nombre de quién? (Under what name?)', '¿Me permite su pasaporte? (May I have your passport?)'],
+    qs: [
+      ['What does the guest say first?', ['She has a reservation', 'She wants a taxi', 'She lost her key', 'She wants breakfast']],
+      ['What document does the receptionist ask for?', ['Passport', 'Credit card', 'Driving licence', 'Plane ticket']],
+      ['What is her room number?', ['202', '212', '220', '102']],
+      ['How many nights is she staying?', ['One', 'Two', 'Three', 'A week']],
+      ['When does breakfast start?', ['6 a.m.', '7 a.m.', '8 a.m.', '11 a.m.']],
+      ['Check-out is by…', ['11 a.m.', '10 a.m.', '12 noon', '2 p.m.']],
+    ] },
+  { id: 'colombia', level: 'Challenge', title: 'All about Colombia', ep: 59144396,
+    page: 'https://latinele.com/exploring-colombia/',
+    about: 'Jessica, a teacher from Medellín, talks about Colombia, Cartagena and food. Faster and longer: don\'t worry about every word, listen for the key facts.',
+    phrases: ['la bandeja paisa (Medellín\'s big mixed plate)', 'arroz con coco (coconut rice)', 'el centro histórico (the old town)'],
+    qs: [
+      ['How long has Jessica been a Spanish teacher?', ['13 years', '3 years', '30 years', '23 years']],
+      ['About how many people live in Colombia?', ['51 million', '15 million', '100 million', '5 million']],
+      ['What is her favourite city?', ['Cartagena', 'Bogotá', 'Cali', 'Santa Marta']],
+      ['What is a typical meal in Cartagena?', ['Fried fish with coconut rice', 'Bandeja paisa', 'Chicken soup', 'Arepas with cheese']],
+      ['Her favourite dish, bandeja paisa, comes from…', ['Medellín', 'Cartagena', 'Bogotá', 'Cali']],
+      ['What are the Islas del Rosario known for?', ['Turquoise water', 'Snowy mountains', 'Coffee farms', 'Big shopping malls']],
+    ] },
+];
+function spreaker(ep) { return `https://widget.spreaker.com/player?episode_id=${ep}&theme=light&playlist=false&hide-download=true&hide-likes=true&hide-comments=true&hide-sharing=true`; }
+function renderListen() {
+  const p = me(); p.listen = p.listen || {};
+  $app.innerHTML = `<h2>🎧 Listen</h2>
+    <p class="muted" style="margin-top:-6px">Real Spanish podcast clips. Play the episode, then answer questions about what you heard.</p>
+    ${CLIPS.map(c => { const r = p.listen[c.id];
+      return `<div class="card unit" onclick="openClip('${c.id}')"><div class="emoji">🎧</div><div class="body">
+        <h3>${esc(c.title)} ${r ? `<span class="pill ok">${r.best}/${c.qs.length}</span>` : ''}</h3>
+        <div class="muted">${esc(c.level)} · ${c.qs.length} questions</div></div></div>`; }).join('')}
+    <p class="credit">Audio by <a href="https://latinele.com" target="_blank" rel="noopener">Latin ELE</a> ("Speaking Spanish for Beginners"), played from their page. Questions written for this app.</p>`;
+}
+function openClip(id) {
+  const c = CLIPS.find(x => x.id === id); const p = me(); p.listen = p.listen || {};
+  let picks = {};
+  const order = c.qs.map(q => shuffle(q[1].map((a, i) => ({ a, ok: i === 0 }))));
+  session = { render() {
+    // Rendered once: re-rendering would reload the player and stop the audio.
+    $app.innerHTML = `<button class="btn ghost" style="text-align:left;padding-left:0" onclick="go('listen')">← Back</button>
+      <h2>${esc(c.title)}</h2><div class="muted">${esc(c.level)} · ${esc(c.about)}</div>
+      <div class="card" style="margin-top:12px">
+        <iframe class="embed" src="${spreaker(c.ep)}" loading="lazy" allow="autoplay" title="${esc(c.title)}"></iframe>
+        <p class="credit">The episode is a short lesson: the host explains and then plays a dialogue. If it doesn't play, <a href="${c.page}" target="_blank" rel="noopener">open it on Latin ELE</a>.</p>
+        <details><summary style="font-size:15px">Useful words before you listen</summary><div class="muted">${c.phrases.map(esc).join('<br>')}</div></details>
+      </div>
+      ${c.qs.map((q, qi) => `<div class="q"><h3>${qi + 1}. ${esc(q[0])}</h3>
+        ${order[qi].map((o, k) => `<button class="choice" data-q="${qi}" data-k="${k}">${esc(o.a)}</button>`).join('')}</div>`).join('')}
+      <div id="clipResult"></div>`;
+    document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => pickClip(+b.dataset.q, +b.dataset.k));
+  } };
+  function pickClip(qi, k) {
+    if (picks[qi] !== undefined) return; picks[qi] = k;
+    document.querySelectorAll(`[data-q="${qi}"]`).forEach(b => {
+      const o = order[qi][+b.dataset.k]; if (o.ok) b.classList.add('right'); else if (+b.dataset.k === k) b.classList.add('wrong');
+    });
+    if (Object.keys(picks).length < c.qs.length) return;
+    const right = Object.entries(picks).filter(([q, kk]) => order[q][kk].ok).length;
+    const r = p.listen[c.id] || { best: 0, tries: 0 }; r.best = Math.max(r.best, right); r.tries++; p.listen[c.id] = r; markActive(); save();
+    const el = document.getElementById('clipResult');
+    el.innerHTML = `<div class="card center" style="margin-top:18px"><div class="celebrate">${right === c.qs.length ? '🎉' : '👏'}</div>
+      <h2>${right} / ${c.qs.length} right</h2><p class="muted">${right === c.qs.length ? '¡Excelente!' : 'Listen once more and try again. It gets easier every time.'}</p>
+      <p class="note">📄 Want to check? <a href="${c.page}" target="_blank" rel="noopener">Read the dialogue on Latin ELE</a>.</p>
+      <button class="btn" onclick="openClip('${c.id}')">Try again</button><button class="btn secondary" onclick="go('listen')">More clips</button></div>`;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  render(); window.scrollTo(0, 0);
+}
+
+/* ------------------------------------------------------------------
    PHRASEBOOK
 ------------------------------------------------------------------- */
 let phraseQuery = '';
@@ -678,6 +803,7 @@ function renderMe() {
       <div class="bar" style="height:12px"><i style="width:${Math.round(strong / total * 100)}%"></i></div></div>
     <div class="card"><h3>By unit</h3>${UNITS.map(u => `<div class="phrase"><span>${u.emoji}</span><div class="t">${esc(u.title)}
       <div class="bar"><i style="width:${Math.round(unitProgress(u) * 100)}%"></i></div></div></div>`).join('')}</div>
+    <div class="card"><h3>🎧 Listening</h3><p class="muted">${Object.keys(p.listen || {}).length} of ${CLIPS.length} clips done${Object.keys(p.listen || {}).length ? ', ' + Object.values(p.listen).filter(r => r.best === CLIPS.find(c => p.listen[c.id] === r).qs.length).length + ' with a perfect score' : ''}.</p></div>
     <div class="card"><h3>Placement</h3><p class="muted">${p.placement && !p.placement.skipped ? 'Taken ' + new Date(p.placement.at).toLocaleDateString() : 'Not taken'}</p>
       <button class="btn secondary" onclick="startPlacement()">${p.placement && !p.placement.skipped ? 'Retake' : 'Take'} placement check</button></div>
     <div class="card"><h3>Audio</h3><p class="muted">Voice: ${voice ? esc(voice.name + ' (' + voice.lang + ')') : 'no Spanish voice found. On iPhone add one in Settings › Accessibility › Spoken Content › Voices › Spanish.'}</p>
