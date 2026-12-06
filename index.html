@@ -346,7 +346,9 @@ function pickVoice() {
     if (l === 'es-co') return 0; if (l === 'es-419' || l === 'es-us' || l === 'es-mx') return 1;
     if (l !== 'es-es') return 2; return 3;
   };
-  voice = es.sort((a, b) => rank(a) - rank(b))[0] || null;
+  // Prefer the phone's high-quality voices (iOS "Enhanced/Premium", Android/Chrome "Google", Edge "Natural").
+  const quality = v => /premium|enhanced|natural|neural|google|siri/i.test(v.name) ? 0 : v.localService === false ? 1 : 2;
+  voice = es.sort((a, b) => quality(a) - quality(b) || rank(a) - rank(b))[0] || null;
 }
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 function spoken(text) { return text.replace(/\s*\([^)]*\)/g, ''); }
@@ -716,7 +718,8 @@ const CONVOS = [
 ];
 function voicesES() {
   const vs = ((window.speechSynthesis && speechSynthesis.getVoices()) || []).filter(v => /^es/i.test(v.lang));
-  const others = vs.filter(v => !voice || v.name !== voice.name);
+  const q = v => /premium|enhanced|natural|neural|google|siri/i.test(v.name) ? 0 : 1;
+  const others = vs.filter(v => !voice || v.name !== voice.name).sort((a, b) => q(a) - q(b));
   return [voice, others[0] || voice];
 }
 function playDialogue(lines, slow, onLine) {
