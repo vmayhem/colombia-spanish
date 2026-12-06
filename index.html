@@ -387,7 +387,7 @@ function setNav() {
   document.getElementById('who').textContent = me() ? '👤 ' + me().name : '';
   document.getElementById('who').style.display = me() && !session ? '' : 'none';
 }
-function go(t) { if (window.speechSynthesis) speechSynthesis.cancel(); session = null; tab = t; render(); window.scrollTo(0, 0); }
+function go(t) { stopAudio(); session = null; tab = t; render(); window.scrollTo(0, 0); }
 function render() {
   if (!me()) return renderProfiles(true);
   setNav();
@@ -735,6 +735,26 @@ function playDialogue(lines, slow, onLine) {
     speechSynthesis.speak(u);
   });
 }
+/* Recorded audio (natural AI voices, audio/<id>/<line>.mp3). One reused
+   element so iPhones keep playing line after line after the first tap. */
+const audioEl = new Audio(); audioEl.preload = 'auto';
+let audioRun = 0;
+function stopAudio() { audioRun++; audioEl.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); }
+function playConvo(c, idxs, slow, onLine) {
+  stopAudio(); const run = audioRun; let n = 0;
+  const next = () => {
+    if (run !== audioRun) return;
+    if (n >= idxs.length) return onLine && onLine(-1);
+    const i = idxs[n];
+    audioEl.src = `audio/${c.id}/${i}.mp3`; audioEl.playbackRate = slow ? 0.75 : 1;
+    audioEl.preservesPitch = audioEl.webkitPreservesPitch = true;
+    audioEl.onended = () => { n++; setTimeout(next, 450); };
+    audioEl.onerror = () => { if (run === audioRun) playDialogue(idxs.slice(n).map(j => c.lines[j]), slow, onLine); }; // fallback: phone voice
+    onLine && onLine(i);
+    audioEl.play().catch(() => {});
+  };
+  next();
+}
 function openConvo(id) {
   const c = CONVOS.find(x => x.id === id); const p = me(); p.listen = p.listen || {};
   const picks = {}; const order = c.qs.map(q => shuffle(q[1].map((a, i) => ({ a, ok: i === 0 }))));
@@ -747,8 +767,9 @@ function openConvo(id) {
         ${order[qi].map((o, k) => `<button class="choice" data-q="${qi}" data-k="${k}">${esc(o.a)}</button>`).join('')}</div>`).join('')}
       <div id="clipResult"></div>`;
     const status = i => { document.getElementById('nowLine').textContent = i < 0 ? 'Listen again any time.' : `${c.who[c.lines[i][0]]} speaking… (${i + 1}/${c.lines.length})`; };
-    document.getElementById('playBtn').onclick = () => playDialogue(c.lines, false, status);
-    document.getElementById('slowBtn').onclick = () => playDialogue(c.lines, true, status);
+    const all = c.lines.map((_, i) => i);
+    document.getElementById('playBtn').onclick = () => playConvo(c, all, false, status);
+    document.getElementById('slowBtn').onclick = () => playConvo(c, all, true, status);
     document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => pick(+b.dataset.q, +b.dataset.k));
   } };
   function pick(qi, k) {
@@ -764,7 +785,7 @@ function openConvo(id) {
       <h3>What they said</h3><p class="muted" style="margin-top:0">Tap a line to hear it.</p>
       ${c.lines.map(([sp, t], i) => `<div class="phrase" data-line="${i}"><div class="t"><div class="en">${esc(c.who[sp])}</div><div class="es">${esc(t)}</div></div><button class="iconbtn">🔊</button></div>`).join('')}
       <button class="btn" onclick="openConvo('${c.id}')">Try again</button><button class="btn secondary" onclick="go('listen')">More</button></div>`;
-    el.querySelectorAll('[data-line]').forEach(d => d.onclick = () => playDialogue([c.lines[+d.dataset.line]], false));
+    el.querySelectorAll('[data-line]').forEach(d => d.onclick = () => playConvo(c, [+d.dataset.line], false));
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   render(); window.scrollTo(0, 0);
