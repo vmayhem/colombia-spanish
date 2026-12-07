@@ -105,6 +105,15 @@
   .credit { font-size: 13px; color: var(--muted); margin-top: 8px; }
   .credit a, .note a { color: var(--blue); }
   .celebrate { font-size: 64px; text-align: center; margin: 10px 0 0; }
+  .prompt.drill { font-size: 23px; line-height: 1.3; }
+  .blank { display: inline-block; min-width: 70px; border-bottom: 3px solid var(--yellow); color: transparent; }
+  table.conj { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-size: 15px; }
+  table.conj th { text-align: left; color: var(--blue); padding: 4px 6px; }
+  table.conj td { padding: 5px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+  table.conj td:first-child { color: var(--muted); font-size: 13px; }
+  .cheat p { margin: 8px 0; font-size: 15px; }
+  .accents { display: flex; gap: 6px; margin: 10px 0 0; }
+  .accents .tile { flex: 1; padding: 8px 0; font-size: 18px; }
 </style>
 </head>
 <body>
@@ -116,6 +125,7 @@
 <nav id="nav">
   <button data-tab="learn" onclick="go('learn')"><span class="i">📚</span>Learn</button>
   <button data-tab="review" onclick="go('review')"><span class="i">🔁</span>Review<span id="dueBadge"></span></button>
+  <button data-tab="class" onclick="go('class')"><span class="i">🎓</span>Class</button>
   <button data-tab="listen" onclick="go('listen')"><span class="i">🎧</span>Listen</button>
   <button data-tab="phrases" onclick="go('phrases')"><span class="i">💬</span>Phrases</button>
   <button data-tab="me" onclick="go('me')"><span class="i">⭐</span>Progress</button>
@@ -372,7 +382,7 @@ const norm = s => spoken(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '
 function distractors(item, field, n = 3) {
   // Prefer the same unit, top up from others; avoid duplicates by text.
   const seen = new Set([norm(item[field])]); const out = [];
-  const pool = shuffle(UNITS.find(u => u.id === item.unit).items).concat(shuffle(Object.values(ITEMS)));
+  const pool = shuffle((UNITS.find(u => u.id === item.unit) || CLASS_VOCAB.find(u => u.id === item.unit)).items).concat(shuffle(Object.values(ITEMS)));
   for (const c of pool) { const k = norm(c[field]); if (!seen.has(k)) { seen.add(k); out.push(c); } if (out.length >= n) break; }
   return out;
 }
@@ -392,7 +402,7 @@ function render() {
   if (!me()) return renderProfiles(true);
   setNav();
   if (session) return session.render();
-  ({ learn: renderLearn, review: renderReview, phrases: renderPhrases, listen: renderListen, me: renderMe, profiles: () => renderProfiles(false) })[tab]();
+  ({ learn: renderLearn, review: renderReview, phrases: renderPhrases, listen: renderListen, class: renderClass, me: renderMe, profiles: () => renderProfiles(false) })[tab]();
   setNav();
 }
 
@@ -607,10 +617,10 @@ function renderReview() {
     ${due ? '<button class="btn" onclick="startReview()">Start review</button>' : '<button class="btn secondary" onclick="go(\'learn\')">Go to lessons</button>'}</div>`;
 }
 function fmtIn(ms) { const h = ms / 36e5; return h < 1 ? Math.max(1, Math.round(ms / 6e4)) + ' min' : h < 24 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days'; }
-function showDone(t, msg) {
+function showDone(t, msg, back = 'learn') {
   session = { render() {
     $app.innerHTML = `<div class="card center"><div class="celebrate">🎉</div><h2>${esc(t)}</h2><p class="muted">${esc(msg)}</p>
-      <p><b>🔥 ${streak()} day streak</b></p><button class="btn" onclick="go('learn')">Continue</button></div>`;
+      <p><b>🔥 ${streak()} day streak</b></p><button class="btn" onclick="go('${back}')">Continue</button></div>`;
   } };
   render();
 }
@@ -948,6 +958,7 @@ function renderMe() {
     <div class="card"><h3>By unit</h3>${UNITS.map(u => `<div class="phrase"><span>${u.emoji}</span><div class="t">${esc(u.title)}
       <div class="bar"><i style="width:${Math.round(unitProgress(u) * 100)}%"></i></div></div></div>`).join('')}</div>
     <div class="card"><h3>🎧 Listening</h3><p class="muted">${CONVOS.filter(c => (p.listen || {})['c:' + c.id]).length} of ${CONVOS.length} conversations, ${CLIPS.filter(c => (p.listen || {})[c.id]).length} of ${CLIPS.length} podcast episodes done.</p></div>
+    <div class="card"><h3>🎓 Class practice</h3><p class="muted">${Object.keys(p.cls || {}).length} of ${Object.values(ALL_SETS).filter(s => !s.vocab).length} grammar sets tried, ${Object.values(p.cls || {}).filter(x => x.best >= 80).length} with 80% or more.</p></div>
     <div class="card"><h3>Placement</h3><p class="muted">${p.placement && !p.placement.skipped ? 'Taken ' + new Date(p.placement.at).toLocaleDateString() : 'Not taken'}</p>
       <button class="btn secondary" onclick="startPlacement()">${p.placement && !p.placement.skipped ? 'Retake' : 'Take'} placement check</button></div>
     <div class="card"><h3>Audio</h3><p class="muted">Voice: ${voice ? esc(voice.name + ' (' + voice.lang + ')') : 'no Spanish voice found. On iPhone add one in Settings › Accessibility › Spoken Content › Voices › Spanish.'}</p>
@@ -958,6 +969,393 @@ function renderMe() {
 function resetMe() {
   if (!confirm('Delete all progress for ' + me().name + '?')) return;
   const n = me().name; delete db.profiles[db.current]; newProfile(n); go('learn');
+}
+
+/* ------------------------------------------------------------------
+   CLASS PRACTICE: exercises built from the notes of the Spanish classes
+   (verbs in the present, ser/estar, gustar, words from class, restaurant,
+   the letter g). Grammar drills use runDrill(); word sets reuse the
+   lesson engine and go into Review like the travel phrases.
+------------------------------------------------------------------- */
+const PERSONS = [
+  { label: 'yo', subj: ['Yo'] },
+  { label: 'tú', subj: ['Tú'] },
+  { label: 'él / ella / usted', subj: ['Él', 'Ella', 'Usted', 'María', 'El mesero'] },
+  { label: 'nosotros', subj: ['Nosotros', 'Mi esposa y yo'] },
+  { label: 'vosotros', subj: ['Vosotros'] },
+  { label: 'ellos / ellas / ustedes', subj: ['Ellos', 'Ellas', 'Ustedes', 'Mis amigos'] },
+];
+const ENDINGS = { ar: ['o', 'as', 'a', 'amos', 'áis', 'an'], er: ['o', 'es', 'e', 'emos', 'éis', 'en'], ir: ['o', 'es', 'e', 'imos', 'ís', 'en'] };
+function conjReg(inf) { const st = inf.slice(0, -2); return ENDINGS[inf.slice(-2)].map(e => st + e); }
+// Stem change in the "boot": every form except nosotros and vosotros.
+function conjStem(inf, from, to) {
+  const st = inf.slice(0, -2); const i = st.lastIndexOf(from);
+  const ch = st.slice(0, i) + to + st.slice(i + from.length);
+  return conjReg(inf).map((f, k) => k === 3 || k === 4 ? f : ch + f.slice(st.length));
+}
+// [infinitive, english, complement, (optional) yo form, (optional) full forms]
+const VERB_GROUPS = {
+  reg: { title: 'Regular verbs: -ar, -er, -ir', emoji: '✏️',
+    rule: 'Drop -ar, -er or -ir and add the ending for the person. -er and -ir share all endings except nosotros (-emos / -imos) and vosotros (-éis / -ís).',
+    verbs: [['hablar', 'to speak', 'español'], ['trabajar', 'to work', 'en una empresa'], ['comprar', 'to buy', 'fruta en el mercado'],
+      ['escuchar', 'to listen to', 'música'], ['necesitar', 'to need', 'ayuda'], ['reciclar', 'to recycle', 'el papel'],
+      ['pescar', 'to fish', 'en el río'], ['bailar', 'to dance', 'salsa'], ['cocinar', 'to cook', 'arroz con pollo'],
+      ['tomar', 'to take', 'un taxi'], ['cortar', 'to cut', 'el pan'], ['mejorar', 'to improve', 'cada día'],
+      ['cuidar', 'to take care of', 'a los niños'], ['terminar', 'to finish', 'el trabajo'],
+      ['comer', 'to eat', 'arepas'], ['beber', 'to drink', 'café'], ['aprender', 'to learn', 'español'],
+      ['vender', 'to sell', 'flores'], ['leer', 'to read', 'el menú'], ['correr', 'to run', 'en el parque'],
+      ['vivir', 'to live', 'en Lituania'], ['escribir', 'to write', 'un mensaje'], ['abrir', 'to open', 'la ventana'],
+      ['partir', 'to cut, to split', 'la torta'], ['subir', 'to go up', 'a Monserrate'], ['recibir', 'to receive', 'regalos']],
+    table: ['hablar', 'comer', 'vivir'] },
+  ie: { title: 'Stem change e → ie', emoji: '🔀', from: 'e', to: 'ie',
+    rule: 'The e of the stem becomes ie: sentir → siento. Nosotros and vosotros keep the e: sentimos, sentís.',
+    verbs: [['sentir', 'to feel', 'frío'], ['empezar', 'to begin', 'a las nueve'], ['entender', 'to understand', 'un poco'],
+      ['perder', 'to lose, to miss', 'el bus'], ['querer', 'to want', 'un café'], ['pensar', 'to think', 'en el viaje'],
+      ['mentir', 'to lie', 'muy poco'], ['preferir', 'to prefer', 'el pollo'], ['cerrar', 'to close', 'la puerta'],
+      ['despertar', 'to wake (someone) up', 'a los niños'], ['calentar', 'to heat up', 'la sopa']],
+    table: ['sentir', 'empezar', 'querer'] },
+  ue: { title: 'Stem change o → ue', emoji: '🔀', from: 'o', to: 'ue',
+    rule: 'The o of the stem becomes ue: poder → puedo. Nosotros and vosotros keep the o: podemos, podéis.',
+    verbs: [['poder', 'can, to be able to', 'pagar con tarjeta'], ['volver', 'to come back', 'mañana'], ['dormir', 'to sleep', 'ocho horas'],
+      ['recordar', 'to remember', 'el nombre'], ['soñar', 'to dream', 'cada noche'], ['encontrar', 'to find', 'el hotel'],
+      ['contar', 'to count, to tell', 'el dinero'], ['almorzar', 'to have lunch', 'a la una']],
+    table: ['poder', 'volver', 'soñar'] },
+  i: { title: 'Stem change e → i', emoji: '🔀', from: 'e', to: 'i',
+    rule: 'Only -ir verbs. The e becomes i: pedir → pido. Nosotros and vosotros keep the e: pedimos. Spelling: elegir → elijo, seguir → sigo, so the g keeps its sound.',
+    verbs: [['pedir', 'to order, to ask for', 'la cuenta'], ['repetir', 'to repeat', 'la frase'], ['servir', 'to serve', 'el café'],
+      ['medir', 'to measure', 'la mesa'], ['seguir', 'to follow, to continue', 'recto', 'sigo'], ['elegir', 'to choose', 'el vino', 'elijo'],
+      ['vestir', 'to dress', 'a los niños'], ['despedir', 'to fire, to see off', 'al gerente'],
+      ['reír', 'to laugh', 'mucho', '', ['río', 'ríes', 'ríe', 'reímos', 'reís', 'ríen']]],
+    table: ['pedir', 'elegir', 'seguir'] },
+  yo: { title: 'Irregular "yo" forms', emoji: '⭐',
+    rule: 'These verbs are irregular in the yo form: salgo, tengo, hago, conozco, sé… Many of them are regular in the other persons (salir: sales, sale, salimos).',
+    verbs: [['salir', 'to go out, to leave', 'a las ocho', 'salgo'], ['hacer', 'to do, to make', 'la cena', 'hago'],
+      ['poner', 'to put', 'la mesa', 'pongo'], ['conocer', 'to know (a place, a person)', 'Medellín', 'conozco'],
+      ['saber', 'to know (a fact)', 'la respuesta', 'sé'], ['ver', 'to see', 'el mar', 'veo', ['veo', 'ves', 've', 'vemos', 'veis', 'ven']],
+      ['traer', 'to bring', 'regalos', 'traigo'], ['escoger', 'to choose', 'el postre', 'escojo'], ['dar', 'to give', 'una propina', 'doy', ['doy', 'das', 'da', 'damos', 'dais', 'dan']],
+      ['tener', 'to have', 'una reserva', '', ['tengo', 'tienes', 'tiene', 'tenemos', 'tenéis', 'tienen']],
+      ['venir', 'to come', 'mañana', '', ['vengo', 'vienes', 'viene', 'venimos', 'venís', 'vienen']],
+      ['decir', 'to say', 'la verdad', '', ['digo', 'dices', 'dice', 'decimos', 'decís', 'dicen']],
+      ['ir', 'to go', 'al centro', '', ['voy', 'vas', 'va', 'vamos', 'vais', 'van']]],
+    table: ['salir', 'tener', 'ir'] },
+};
+// Wrong-but-tempting yo forms, used as distractors.
+const WRONG_YO = { salir: 'salo', hacer: 'haco', poner: 'pono', conocer: 'conoco', saber: 'sabo', traer: 'trao', escoger: 'escogo',
+  tener: 'teno', venir: 'veno', decir: 'deco', elegir: 'eligo', seguir: 'siguo', dar: 'do' };
+const VERBS = {};
+Object.entries(VERB_GROUPS).forEach(([g, G]) => {
+  G.verbs = G.verbs.map(([inf, en, c, yo, full]) => {
+    let f = full ? full.slice() : G.from ? conjStem(inf, G.from, G.to) : conjReg(inf);
+    if (yo) f[0] = yo;
+    // A "nearly right" form per person: no stem change where it belongs, a change where it doesn't (set below).
+    const w = G.from && !full ? conjReg(inf) : [];
+    if (WRONG_YO[inf]) w[0] = WRONG_YO[inf];
+    if (w[0] === 'pedo') w[0] = 'pedio'; // avoid a rude word as a distractor
+    const v = { inf, en, c, f, w, group: g }; VERBS[inf] = v; return v;
+  });
+});
+// nosotros / vosotros: tempt with the changed stem, e.g. sentimos -> sientimos.
+Object.values(VERBS).forEach(v => {
+  const G = VERB_GROUPS[v.group]; if (!G.from || !v.w.length) return;
+  const st = v.inf.slice(0, -2); const i = st.lastIndexOf(G.from); const ch = st.slice(0, i) + G.to + st.slice(i + G.from.length);
+  const reg = conjReg(v.inf); v.w[3] = ch + reg[3].slice(st.length); v.w[4] = ch + reg[4].slice(st.length);
+});
+
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+function blank(s) { return esc(s).replace('___', '<span class="blank">____</span>'); }
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+function conjQuestion(v, typeIt) {
+  // vosotros is Spain-only: keep it rare.
+  const k = Math.random() < .06 ? 4 : pick([0, 0, 1, 2, 2, 3, 5]);
+  const subj = pick(PERSONS[k].subj); const ans = v.f[k];
+  const opts = [ans]; const add = x => { if (x && !opts.includes(x) && opts.length < 4) opts.push(x); };
+  add(v.w[k]); shuffle([0, 1, 2, 3, 5].filter(j => j !== k)).forEach(j => add(v.f[j]));
+  const G = VERB_GROUPS[v.group];
+  return { type: typeIt ? 'type' : 'choice', sub: `${v.inf} = ${v.en} · ${PERSONS[k].label}`,
+    prompt: `${subj} ___ ${v.c}.`, answer: ans, options: shuffle(opts), full: `${subj} ${ans} ${v.c}.`,
+    explain: `${v.inf}: ${v.f.filter((_, j) => j !== 4).join(', ')}. ${G.from || v.group === 'yo' ? G.rule.split('. ')[0] + '.' : ''}` };
+}
+function conjTable(infs) {
+  const vs = infs.map(i => VERBS[i]);
+  return `<table class="conj"><tr><th></th>${vs.map(v => `<th>${esc(v.inf)}</th>`).join('')}</tr>
+    ${PERSONS.map((p, k) => `<tr><td>${esc(p.label)}</td>${vs.map(v => `<td>${esc(v.f[k])}</td>`).join('')}</tr>`).join('')}</table>
+    <p class="muted" style="font-size:13px">Vosotros is only used in Spain. In Colombia you say ustedes.</p>`;
+}
+
+/* Ser or estar: [sentence, right, wrong, reason, english] */
+const SER_ESTAR = [
+  ['Bogotá ___ la capital de Colombia.', 'es', 'está', 'Ser: what something is.', 'Bogotá is the capital of Colombia.'],
+  ['El hotel ___ cerca del parque.', 'está', 'es', 'Estar: location.', 'The hotel is near the park.'],
+  ['Yo ___ de Lituania.', 'soy', 'estoy', 'Ser: origin.', 'I am from Lithuania.'],
+  ['Mi esposa ___ muy cansada hoy.', 'está', 'es', 'Estar: condition right now.', 'My wife is very tired today.'],
+  ['Nosotros ___ ingenieros.', 'somos', 'estamos', 'Ser: occupation.', 'We are engineers.'],
+  ['¿Dónde ___ el baño?', 'está', 'es', 'Estar: location.', 'Where is the bathroom?'],
+  ['La sopa ___ fría.', 'está', 'es', 'Estar: condition (it got cold).', 'The soup is cold.'],
+  ['___ las tres de la tarde.', 'Son', 'Están', 'Ser: time.', 'It is three in the afternoon.'],
+  ['Ana ___ mi esposa.', 'es', 'está', 'Ser: relation.', 'Ana is my wife.'],
+  ['Ellos ___ en la playa.', 'están', 'son', 'Estar: location.', 'They are at the beach.'],
+  ['Las arepas ___ de maíz.', 'son', 'están', 'Ser: what something is made of.', 'Arepas are made of corn.'],
+  ['Hoy ___ muy contento.', 'estoy', 'soy', 'Estar: emotion.', 'Today I am very happy.'],
+  ['Mi hermano ___ alto.', 'es', 'está', 'Ser: description.', 'My brother is tall.'],
+  ['Medellín ___ en Colombia.', 'está', 'es', 'Estar: location.', 'Medellín is in Colombia.'],
+  ['Tú ___ muy simpático.', 'eres', 'estás', 'Ser: characteristic.', 'You are very nice.'],
+  ['Nosotros ___ comiendo.', 'estamos', 'somos', 'Estar: action happening now (estar + -ando / -iendo).', 'We are eating.'],
+  ['El mesero ___ hablando por teléfono.', 'está', 'es', 'Estar: action happening now.', 'The waiter is talking on the phone.'],
+  ['Hoy ___ lunes.', 'es', 'está', 'Ser: days and dates.', 'Today is Monday.'],
+  ['Mi amigo ___ enfermo.', 'está', 'es', 'Estar: condition.', 'My friend is sick.'],
+  ['La empresa ___ muy grande.', 'es', 'está', 'Ser: description.', 'The company is very big.'],
+  ['¿Usted ___ el gerente?', 'es', 'está', 'Ser: occupation, who someone is.', 'Are you the manager?'],
+  ['Yo ___ sentado en el bus.', 'estoy', 'soy', 'Estar: position.', 'I am sitting on the bus.'],
+  ['Este aguacate ___ maduro.', 'está', 'es', 'Estar: condition (it has ripened).', 'This avocado is ripe.'],
+  ['Ustedes ___ muy amables.', 'son', 'están', 'Ser: characteristic.', 'You are very kind.'],
+  ['El restaurante ___ lleno.', 'está', 'es', 'Estar: condition right now.', 'The restaurant is full.'],
+  ['¿___ usted de aquí?', 'Es', 'Está', 'Ser: origin.', 'Are you from here?'],
+  ['La cuenta ___ en la mesa.', 'está', 'es', 'Estar: location.', 'The bill is on the table.'],
+  ['Yo ___ nervioso antes del viaje.', 'estoy', 'soy', 'Estar: emotion.', 'I am nervous before the trip.'],
+  ['¿Cómo ___ usted? Muy bien, gracias.', 'está', 'es', 'Estar: how someone is (condition). ¿Cómo es? asks what someone is like.', 'How are you? Very well, thanks.'],
+  ['Las tiendas ___ cerradas.', 'están', 'son', 'Estar: condition (state after a change).', 'The shops are closed.'],
+  ['La clase ___ muy interesante.', 'es', 'está', 'Ser: characteristic.', 'The class is very interesting.'],
+];
+function serEstarQuestion(s) {
+  return { type: 'choice', sub: 'Ser or estar?', prompt: s[0], answer: s[1], options: shuffle([s[1], s[2]]),
+    full: s[0].replace('___', s[1]), explain: s[3], en: s[4] };
+}
+
+/* Gustar */
+const GUSTA_WHO = [['A mí', 'me', 'I', 'like'], ['A ti', 'te', 'you', 'like'], ['A Ana', 'le', 'Ana', 'likes'], ['A usted', 'le', 'you', 'like'],
+  ['A mi esposa', 'le', 'my wife', 'likes'], ['A nosotros', 'nos', 'we', 'like'], ['A ellos', 'les', 'they', 'like'], ['A mis amigos', 'les', 'my friends', 'like']];
+const GUSTA_WHAT = [['el café', 'coffee', 0], ['la música', 'music', 0], ['el pollo', 'chicken', 0], ['Colombia', 'Colombia', 0],
+  ['bailar', 'dancing', 0], ['viajar', 'travelling', 0], ['leer', 'reading', 0], ['comer arepas', 'eating arepas', 0],
+  ['las arepas', 'arepas', 1], ['los aguacates', 'avocados', 1], ['las empanadas', 'empanadas', 1], ['los museos', 'museums', 1],
+  ['las tiendas pequeñas', 'small shops', 1], ['los regalos', 'presents', 1]];
+const GUSTA_RULE = 'gusta + one thing or a verb (el café, bailar). gustan + several things (las arepas). The person goes first: me, te, le, nos, les.';
+function gustaQuestion() {
+  const w = pick(GUSTA_WHO), t = pick(GUSTA_WHAT); const v = t[2] ? 'gustan' : 'gusta';
+  const no = Math.random() < .25 && t[0] !== 'Colombia' ? 'no ' : '';
+  const full = `${w[0]} ${no}${w[1]} ${v} ${t[0]}.`;
+  const en = `${cap(w[2])} ${no ? (w[3] === 'likes' ? "doesn't like" : "don't like") : w[3]} ${t[1]}.`;
+  const kind = pick(['verb', 'verb', 'pron', 'pron', 'whole']);
+  if (kind === 'verb') return { type: 'choice', sub: 'gusta or gustan?', prompt: `${w[0]} ${no}${w[1]} ___ ${t[0]}.`, answer: v,
+    options: ['gusta', 'gustan'], full, en, explain: t[2] ? `${t[0]} is plural, so gustan.` : `${t[0]} is ${/r$/.test(t[0].split(' ')[0]) ? 'a verb' : 'one thing'}, so gusta.` };
+  if (kind === 'pron') return { type: 'choice', sub: 'Which little word?', prompt: `${w[0]} ${no}___ ${v} ${t[0]}.`, answer: w[1],
+    options: shuffle(['me', 'te', 'le', 'nos', 'les'].filter(x => x !== w[1])).slice(0, 3).concat(w[1]).sort(), full, en,
+    explain: 'a mí → me, a ti → te, a él / ella / usted → le, a nosotros → nos, a ellos / ustedes → les.' };
+  // Named people keep "A Ana…" in front, as Spanish speakers would say it.
+  const named = !['A mí', 'A ti', 'A usted', 'A nosotros', 'A ellos'].includes(w[0]); const pre = named ? w[0] + ' ' : '';
+  const plural = w[1] === 'les' || w[1] === 'nos';
+  const subj = named ? w[0].slice(2) : ({ me: 'yo', te: 'tú', le: 'usted', nos: 'nosotros', les: 'ellos' })[w[1]];
+  const subjVerb = ({ me: 'gusto', te: 'gustas', le: 'gusta', nos: 'gustamos', les: 'gustan' })[w[1]];
+  const right = cap(`${pre}${no}${w[1]} ${v} ${t[0]}.`);
+  const bad = [cap(`${pre}${no}${w[1]} ${t[2] ? 'gusta' : 'gustan'} ${t[0]}.`), cap(`${pre}${no}${plural ? 'me' : 'les'} ${v} ${t[0]}.`),
+    cap(`${subj} ${no}${subjVerb} ${t[0]}.`)];
+  return { type: 'choice', sub: 'How do you say this in Spanish?', prompt: en, answer: right,
+    options: shuffle([right, ...bad.filter(b => b !== right)].slice(0, 4)), full: right, explain: GUSTA_RULE, plain: true };
+}
+
+/* The letter g */
+const G_WORDS = [['gato', 1], ['gracias', 1], ['regalos', 1], ['agua', 1], ['gusta', 1], ['amigo', 1], ['tengo', 1], ['pregunta', 1],
+  ['gente', 0], ['gerente', 0], ['elegir', 0], ['escoger', 0], ['general', 0], ['página', 0], ['Argentina', 0], ['girasol', 0], ['inteligente', 0],
+  ['guitarra', 1], ['sigue', 1], ['hamburguesa', 1], ['seguir', 1]];
+const G_HARD = 'Hard g, like "go"', G_SOFT = 'Breathy h, like the Spanish j';
+function gQuestion(w) {
+  const hard = w[1]; const gu = /gu[ei]/.test(w[0]);
+  return { type: 'choice', listen: true, sub: 'Listen. How does the g sound?', prompt: w[0], answer: hard ? G_HARD : G_SOFT, options: [G_HARD, G_SOFT],
+    full: w[0], explain: gu ? 'gue / gui: the u is silent and the g stays hard (gi-TA-rra).' : hard ? 'g before a, o, u or a consonant is hard: ga, go, gu.' : 'g before e or i sounds like a breathy h: ge, gi. That is why elegir becomes elijo and escoger becomes escojo.' };
+}
+
+/* Words and phrases from class, and the restaurant. These become review items. */
+const CLASS_VOCAB = [
+  { id: 'cl-verbs', emoji: '📒', title: 'Verbs from class', items: [
+    ['volver', 'to come back, to return'], ['sonar', 'to sound, to ring'], ['soñar', 'to dream'], ['recordar', 'to remember'],
+    ['medir', 'to measure'], ['despedir', 'to fire, to say goodbye'], ['impedir', 'to prevent'], ['vestir', 'to dress, to wear'],
+    ['elegir (yo elijo)', 'to choose'], ['escoger (yo escojo)', 'to choose, to pick'], ['seguir (yo sigo)', 'to follow, to continue'],
+    ['mejorar', 'to improve'], ['cuidar', 'to take care of'], ['empezar', 'to begin'], ['mentir', 'to lie'], ['necesitar', 'to need'],
+    ['partir', 'to cut, to split'], ['cortar', 'to cut'], ['salir', 'to go out, to leave'], ['reciclar', 'to recycle'], ['pescar', 'to fish']] },
+  { id: 'cl-words', emoji: '🧺', title: 'Words from class', items: [
+    ['la camiseta', 'T-shirt'], ['los regalos', 'presents, gifts'], ['las mejoras', 'improvements'], ['el gerente', 'the manager'],
+    ['entonces', 'so, then'], ['el aguacate', 'avocado'], ['todavía', 'still, yet'], ['la búsqueda', 'the search'],
+    ['las razones', 'the reasons'], ['los ingenieros', 'engineers'], ['la empresa', 'the company'], ['los Países Bajos', 'the Netherlands'],
+    ['las tiendas de cadena', 'chain stores'], ['mil quinientas personas', '1,500 people']] },
+  { id: 'cl-phrases', emoji: '💬', title: 'Sentences from class', items: [
+    ['No sé todavía', "I don't know yet"], ['En todas partes', 'Everywhere'], ['Hay tiendas pequeñas', 'There are small shops'],
+    ['No hay tiendas de cadena', 'There are no chain stores'], ['Llueve más que en Lituania', 'It rains more than in Lithuania'],
+    ['Necesito terminar una cosa', 'I need to finish something'], ['Una lista de mejoras', 'A list of improvements'],
+    ['Las mismas razones', 'The same reasons'], ['La empresa empezó', 'The company started'],
+    ['La clase empieza a las nueve', 'The class starts at nine'], ['¿A qué te dedicas?', 'What do you do for work? (informal)'],
+    ['¿A qué se dedica?', 'What do you do for work? (polite)'], ['¿A qué se dedican?', 'What do you all do for work?'],
+    ['Hay cinco ingenieros', 'There are five engineers'], ['Es lo más interesante', "It's the most interesting thing"],
+    ['Tú sueñas cada noche', 'You dream every night'], ['Tú reciclas el papel', 'You recycle the paper'],
+    ['Nosotros salimos', 'We go out'], ['Música que les gusta a todos', 'Music that everyone likes']] },
+  { id: 'cl-resto-w', emoji: '🍴', title: 'Restaurant words', items: [
+    ['el desayuno', 'breakfast'], ['el almuerzo', 'lunch'], ['la cena', 'dinner'], ['el plato', 'plate, dish'], ['los cubiertos', 'cutlery'],
+    ['el cuchillo', 'knife'], ['el tenedor', 'fork'], ['la cuchara', 'spoon'], ['la servilleta', 'napkin'], ['la sal', 'salt'],
+    ['la pimienta', 'pepper'], ['el mesero', 'waiter', 'In Colombia: mesero / mesera.'], ['la carta', 'the menu'], ['la cuenta', 'the bill'],
+    ['la propina', 'the tip'], ['la carne de res', 'beef'], ['el cerdo', 'pork'], ['el pescado', 'fish (to eat)', 'pez is a live fish; pescado is fish on your plate.'],
+    ['los mariscos', 'seafood'], ['el arroz', 'rice'], ['las papas', 'potatoes'], ['el pan', 'bread'], ['las bebidas', 'drinks'],
+    ['los acompañamientos', 'side dishes']] },
+  { id: 'cl-resto-p', emoji: '🍽️', title: 'Restaurant phrases', items: [
+    ['Tengo hambre', "I'm hungry"], ['¿Tiene mesa para dos?', 'Do you have a table for two?'], ['¿Mesa para cuántos?', 'A table for how many?'],
+    ['¿Puedo ver el menú?', 'Can I see the menu?'], ['Estoy listo para pedir', "I'm ready to order"], ['Voy a pedir el pollo', "I'm going to have the chicken"],
+    ['¿Con qué viene?', 'What does it come with?'], ['¿Este plato tiene mariscos?', 'Does this dish have seafood?'],
+    ['¡Buen provecho!', 'Enjoy your meal!'], ['Está muy rico', "It's very tasty"], ['¿Me puede traer una cuchara?', 'Can you bring me a spoon?'],
+    ['La sopa está fría', 'The soup is cold'], ['Cuidado, el plato está caliente', 'Careful, the plate is hot'],
+    ['Falta un plato', 'One dish is missing'], ['La cuenta, por favor', 'The bill, please'], ['¿Desea incluir la propina?', 'Would you like to include the tip?', 'In Colombia the bill often asks this: a 10% "servicio voluntario". You can say yes or no.']] },
+];
+CLASS_VOCAB.forEach(u => u.items = u.items.map((it, i) => {
+  const o = { id: u.id + ':' + i, unit: u.id, es: it[0], en: it[1], note: it[2] || '' }; ITEMS[o.id] = o; return o;
+}));
+
+const CLASS_SETS = [
+  { group: '📝 Verbs in the present', sets: ['reg', 'ie', 'ue', 'i', 'yo'].map(g => ({ id: 'v-' + g, emoji: VERB_GROUPS[g].emoji, title: VERB_GROUPS[g].title,
+      desc: VERB_GROUPS[g].verbs.slice(0, 6).map(v => v.inf).join(', ') + '…',
+      cheat: () => `<p>${esc(VERB_GROUPS[g].rule)}</p>${conjTable(VERB_GROUPS[g].table)}
+        <p class="muted">Also: ${VERB_GROUPS[g].verbs.filter(v => !VERB_GROUPS[g].table.includes(v.inf)).map(v => esc(v.inf)).join(', ')}</p>`,
+      make: n => sample(VERB_GROUPS[g].verbs.concat(VERB_GROUPS[g].verbs), n).map((v, i) => conjQuestion(v, i >= 3 && i % 3 === 0)) }))
+    .concat([{ id: 'v-mix', emoji: '🎲', title: 'Mixed verb challenge', desc: 'All the verbs above, more typing.',
+      cheat: () => '<p>Regular endings: -o, -as/-es, -a/-e, -amos/-emos/-imos, -an/-en. Stem changes (ie, ue, i) happen everywhere except nosotros and vosotros.</p>',
+      make: n => sample(Object.values(VERBS), n).map((v, i) => conjQuestion(v, i % 2 === 1)) }]) },
+  { group: '⚖️ Grammar', sets: [
+    { id: 'ser-estar', emoji: '⚖️', title: 'Ser or estar?', desc: 'Both mean "to be". Which one fits?',
+      cheat: () => `<p><b>Ser</b>: what something is. Descriptions, occupations, characteristics, time, origin, relations.</p>
+        <p><b>Estar</b>: how or where something is. Position, location, actions happening now, conditions, emotions.</p>
+        ${conjTableRaw(['ser', 'estar'], [['soy', 'eres', 'es', 'somos', 'sois', 'son'], ['estoy', 'estás', 'está', 'estamos', 'estáis', 'están']])}`,
+      make: n => sample(SER_ESTAR, n).map(serEstarQuestion) },
+    { id: 'gustar', emoji: '❤️', title: 'Me gusta / me gustan', desc: 'Saying what you and others like.',
+      cheat: () => `<table class="conj"><tr><th>who</th><th></th><th>what</th></tr>
+        <tr><td>a mí</td><td>me</td><td rowspan="6">gusta + verb<br><span class="muted">leer, viajar</span><br>gusta + one thing<br><span class="muted">el libro, la gente</span><br>gustan + many things<br><span class="muted">los helados, las arepas</span></td></tr>
+        <tr><td>a ti</td><td>te</td></tr><tr><td>a él / ella / usted</td><td>le</td></tr><tr><td>a nosotros</td><td>nos</td></tr>
+        <tr><td>a vosotros</td><td>os</td></tr><tr><td>a ellos / ellas / ustedes</td><td>les</td></tr></table>
+        <p class="muted">"A mí", "a ti"… are optional, for emphasis: Me gusta = A mí me gusta.</p>`,
+      make: n => Array.from({ length: n }, gustaQuestion) },
+    { id: 'g-sound', emoji: '🔤', title: 'How to say the g', desc: 'ga, go, gu are hard. ge, gi are soft.',
+      cheat: () => `<p><b>ga, go, gu</b>: hard g, like "go". gato, amigo, gusta.</p><p><b>ge, gi</b>: breathy h, like the Spanish j. gente, elegir.</p>
+        <p><b>gue, gui</b>: the u is silent, the g stays hard. guitarra, sigue.</p><p class="muted">That's why elegir → elijo and escoger → escojo: the j keeps the soft sound before o.</p>`,
+      make: n => sample(G_WORDS, n).map(gQuestion) }] },
+  { group: '🗣️ Words & phrases (these also go into Review)', sets: CLASS_VOCAB.map(u => ({ id: u.id, emoji: u.emoji, title: u.title, vocab: u })) },
+];
+function conjTableRaw(names, forms) {
+  return `<table class="conj"><tr><th></th>${names.map(n => `<th>${esc(n)}</th>`).join('')}</tr>
+    ${PERSONS.map((p, k) => `<tr><td>${esc(p.label)}</td>${forms.map(f => `<td>${esc(f[k])}</td>`).join('')}</tr>`).join('')}</table>`;
+}
+const ALL_SETS = {}; CLASS_SETS.forEach(g => g.sets.forEach(s => ALL_SETS[s.id] = s));
+function clsStats(id) { const p = me(); p.cls = p.cls || {}; return p.cls[id] || null; }
+
+function renderClass() {
+  const p = me();
+  $app.innerHTML = `<h2>🎓 Class practice</h2>
+    <p class="muted" style="margin-top:-6px">Exercises made from your Spanish class notes. Open 📖 for the rule, then practise.</p>
+    ${CLASS_SETS.map(g => `<h3 style="margin:18px 4px 8px">${esc(g.group)}</h3>` + g.sets.map(s => {
+      if (s.vocab) {
+        const n = s.vocab.items.filter(i => p.srs[i.id]).length, t = s.vocab.items.length;
+        return `<div class="card"><h3>${s.emoji} ${esc(s.title)} ${n === t ? '<span class="pill ok">All learned</span>' : ''}</h3>
+          <div class="muted">${s.vocab.items.slice(0, 4).map(i => esc(spoken(i.es))).join(' · ')}…</div>
+          <div class="bar"><i style="width:${Math.round(n / t * 100)}%"></i></div><div class="muted" style="font-size:13px;margin-top:4px">${n} of ${t} learned</div>
+          <details style="margin-top:8px"><summary class="muted" style="font-size:15px;font-weight:500">📖 See the list</summary>
+            ${s.vocab.items.map(i => `<div class="phrase"><div class="t"><div class="es">${esc(i.es)}</div><div class="en">${esc(i.en)}</div></div>
+              <button class="iconbtn" onclick="say(ITEMS['${i.id}'].es)">🔊</button></div>`).join('')}</details>
+          <button class="btn ${n === t ? 'secondary' : ''}" onclick="startVocab('${s.id}')">${n ? 'Practise 8 more' : 'Start'}</button></div>`;
+      }
+      const st = clsStats(s.id);
+      return `<div class="card"><h3>${s.emoji} ${esc(s.title)} ${st ? `<span class="pill ${st.best >= 80 ? 'ok' : ''}">Best ${st.best}%</span>` : ''}</h3>
+        <div class="muted">${esc(s.desc)}</div>
+        <details style="margin-top:8px"><summary class="muted" style="font-size:15px;font-weight:500">📖 Rule & cheat sheet</summary><div class="cheat">${s.cheat()}</div></details>
+        <button class="btn ${st && st.best >= 80 ? 'secondary' : ''}" onclick="startDrill('${s.id}')">${st ? 'Practise again' : 'Start'} · 10 questions</button></div>`;
+    }).join('')).join('')}`;
+}
+
+function startVocab(id) {
+  const u = CLASS_VOCAB.find(x => x.id === id); const p = me();
+  const fresh = shuffle(u.items.filter(i => !p.srs[i.id])); const old = shuffle(u.items.filter(i => p.srs[i.id]));
+  const items = fresh.concat(old).slice(0, 8); const queue = [];
+  items.forEach(it => { if (!p.srs[it.id]) { queue.push({ item: it, type: 'intro' }); queue.push({ item: it, type: 'es2en' }); } });
+  shuffle(items).forEach(it => queue.push({ item: it, type: pick(['listen', 'en2es', 'es2en']) }));
+  sample(items.filter(canBuild), 2).forEach(it => queue.push({ item: it, type: 'build' }));
+  runExercises(`${u.emoji} ${u.title}`, queue, ({ wrong }) => {
+    items.forEach(it => learnItem(it.id)); markActive(); save();
+    showDone('Nice work!', `${items.length} practised${wrong.length ? `, ${wrong.length} to watch` : ''}. They will come back in Review.`, 'class');
+  }, { retry: true, onAnswer: (it, ok) => { const p = me(); p.answers++; if (ok) p.correct++; } });
+}
+
+function startDrill(id) {
+  const s = ALL_SETS[id]; const qs = s.make(10); const total = qs.length;
+  let right = 0, done = 0, answered = false;
+  session = { render: show }; render(); window.scrollTo(0, 0);
+  function show() {
+    const q = qs[0];
+    if (!q) return end();
+    answered = false;
+    const head = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span class="muted">${s.emoji} ${esc(s.title)}</span><button class="btn ghost" style="width:auto;margin:0;padding:4px" onclick="go('class')">✕</button></div>
+      <div class="progress"><i style="width:${Math.round(done / total * 100)}%"></i></div>`;
+    const promptHtml = q.listen ? `<div class="prompt center">${esc(q.prompt)}</div><button class="big-speak" id="sayq">🔊</button><div class="center"><button class="speak" id="sayslow">🐢 Slowly</button></div>`
+      : `<div class="prompt drill">${q.plain ? esc(q.prompt) : blank(q.prompt)}</div>`;
+    let body = `<div class="card"><div class="sub">${esc(q.sub)}</div>${promptHtml}</div>`;
+    if (q.type === 'type') {
+      body += `<input type="text" id="typed" placeholder="Type the verb" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <div class="accents">${['á', 'é', 'í', 'ó', 'ú', 'ñ'].map(c => `<button class="tile" data-acc="${c}">${c}</button>`).join('')}</div>
+        <button class="btn" id="check">Check</button><button class="btn ghost" id="giveup">Show me the answer</button>`;
+    } else {
+      body += q.options.map((o, k) => `<button class="choice" data-k="${k}">${esc(o)}</button>`).join('');
+    }
+    $app.innerHTML = head + body + '<div id="fb"></div>';
+    if (q.listen) {
+      document.getElementById('sayq').onclick = () => say(q.prompt);
+      document.getElementById('sayslow').onclick = () => say(q.prompt, true);
+      setTimeout(() => say(q.prompt), 250);
+    }
+    if (q.type === 'type') {
+      const inp = document.getElementById('typed');
+      document.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => {
+        const a = inp.selectionStart ?? inp.value.length; inp.value = inp.value.slice(0, a) + b.dataset.acc + inp.value.slice(inp.selectionEnd ?? a);
+        inp.focus(); inp.setSelectionRange(a + 1, a + 1);
+      });
+      const check = () => {
+        if (answered || !inp.value.trim()) return; answered = true;
+        const t = inp.value.trim().toLowerCase(); const a = q.answer.toLowerCase();
+        const loose = x => x.normalize('NFD').replace(/[̀-ͯ]/g, '');
+        inp.disabled = true;
+        finish(t === a, t !== a && loose(t) === loose(a));
+      };
+      inp.onkeydown = e => { if (e.key === 'Enter') check(); };
+      document.getElementById('check').onclick = check;
+      document.getElementById('giveup').onclick = () => { if (answered) return; answered = true; inp.disabled = true; finish(false); };
+      setTimeout(() => inp.focus(), 50);
+    } else {
+      document.querySelectorAll('.choice').forEach(b => b.onclick = () => {
+        if (answered) return; answered = true;
+        const ok = q.options[+b.dataset.k] === q.answer;
+        document.querySelectorAll('.choice').forEach(c => { if (q.options[+c.dataset.k] === q.answer) c.classList.add('right'); });
+        if (!ok) b.classList.add('wrong');
+        finish(ok);
+      });
+    }
+    function finish(ok, accentOnly) {
+      const counts = !q.retried;
+      if (counts) { done++; if (ok || accentOnly) right++; }
+      const p = me(); p.answers++; if (ok || accentOnly) p.correct++; save();
+      say(q.full);
+      const fb = document.getElementById('fb');
+      fb.innerHTML = `<div class="feedback ${ok || accentOnly ? 'good' : 'bad'}">${ok ? '¡Muy bien! ✅' : accentOnly ? `Right, but watch the accent: ${esc(q.answer)}` : 'Not quite'}
+        <span class="ans">${esc(q.full)}${q.en ? `<br><span class="muted">${esc(q.en)}</span>` : ''}</span></div>
+        ${q.explain && !(ok && q.listen) ? `<div class="note">💡 ${esc(q.explain)}</div>` : ''}
+        <button class="btn" id="cont">Continue</button>`;
+      ['check', 'giveup'].forEach(i => { const e = document.getElementById(i); if (e) e.style.display = 'none'; });
+      document.getElementById('cont').onclick = () => {
+        qs.shift();
+        // A missed question comes back once at the end, as a multiple choice.
+        if (!ok && !accentOnly && !q.retried) qs.push(Object.assign({}, q, { retried: true, type: 'choice', options: q.options || shuffle([q.answer]) }));
+        show();
+      };
+      fb.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }
+  function end() {
+    const pct = Math.round(right / total * 100); const p = me(); p.cls = p.cls || {};
+    const prev = p.cls[id] || { best: 0, runs: 0 }; p.cls[id] = { best: Math.max(prev.best, pct), runs: prev.runs + 1, last: Date.now() };
+    markActive(); save();
+    showDone(pct >= 80 ? '¡Excelente!' : 'Practice done', `${right} of ${total} right first time (${pct}%).${pct < 80 ? ' Open the cheat sheet and try once more.' : ''}`, 'class');
+  }
 }
 
 render();
